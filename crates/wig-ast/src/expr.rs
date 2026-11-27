@@ -13,6 +13,7 @@ pub struct Expr {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Kind {
     Number(f64),
+    Bool(bool),
     Text(String),
     Colour(Color),
     Name(String),
@@ -32,6 +33,12 @@ pub enum Kind {
         right: Box<Expr>,
     },
     Negate(Box<Expr>),
+    Not(Box<Expr>),
+    If {
+        condition: Box<Expr>,
+        then: Box<Expr>,
+        otherwise: Box<Expr>,
+    },
 }
 
 impl std::fmt::Display for Expr {

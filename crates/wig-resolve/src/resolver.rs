@@ -145,7 +145,7 @@ impl Resolver {
 
     fn expr(&self, expr: &Expr, scope: &mut Scope) -> Result<Expr, Error> {
         let kind = match &expr.kind {
-            Kind::Number(_) | Kind::Text(_) | Kind::Colour(_) => expr.kind.clone(),
+            Kind::Number(_) | Kind::Bool(_) | Kind::Text(_) | Kind::Colour(_) => expr.kind.clone(),
             Kind::Name(name) => {
                 let resolved = self.name(name, expr.span, scope)?;
                 let target = self.target(&resolved, scope);
@@ -189,6 +189,16 @@ impl Resolver {
                 right: Box::new(self.expr(right, scope)?),
             },
             Kind::Negate(inner) => Kind::Negate(Box::new(self.expr(inner, scope)?)),
+            Kind::Not(inner) => Kind::Not(Box::new(self.expr(inner, scope)?)),
+            Kind::If {
+                condition,
+                then,
+                otherwise,
+            } => Kind::If {
+                condition: Box::new(self.expr(condition, scope)?),
+                then: Box::new(self.expr(then, scope)?),
+                otherwise: Box::new(self.expr(otherwise, scope)?),
+            },
         };
 
         Ok(Expr {

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
+use wig_ast::Operator;
 use wig_ast::Parameter;
 use wig_ast::Type;
 use wig_elements::signature;
@@ -19,7 +20,7 @@ use crate::solver::Solver;
 use crate::ty::Ty;
 use crate::typed::Typed;
 
-const BASES: [&str; 4] = ["Num", "Str", "Color", "Node"];
+const BASES: [&str; 5] = ["Num", "Bool", "Str", "Color", "Node"];
 
 pub const ENTRY: &str = "main";
 
@@ -242,6 +243,20 @@ impl<'a> Checker<'a> {
 
                 Ok(())
             }
+            (
+                Kind::If {
+                    condition,
+                    then,
+                    otherwise,
+                },
+                _,
+            ) => {
+                self.see(expr.span, wanted);
+                self.expect(condition, &Ty::named("Bool"), locals)?;
+                self.expect(then, wanted, locals)?;
+
+                self.expect(otherwise, wanted, locals)
+            }
             _ => {
                 let found = self.infer(expr, locals)?;
 
@@ -312,6 +327,7 @@ impl<'a> Checker<'a> {
     fn synthesise(&mut self, expr: &Expr, locals: &mut Locals) -> Result<Ty, Error> {
         match &expr.kind {
             Kind::Number(_) => Ok(Ty::named("Num")),
+            Kind::Bool(_) => Ok(Ty::named("Bool")),
             Kind::Text(_) => Ok(Ty::named("Str")),
             Kind::Colour(_) => Ok(Ty::named("Color")),
             Kind::Name(name) => self.name(name, expr.span, locals),
@@ -335,18 +351,65 @@ impl<'a> Checker<'a> {
             }
             Kind::Field { record, name } => self.field(record, name, expr.span, locals),
             Kind::Apply { .. } => self.apply(expr, locals),
-            Kind::Binary { left, right, .. } => {
-                self.expect(left, &Ty::named("Num"), locals)?;
-                self.expect(right, &Ty::named("Num"), locals)?;
-
-                Ok(Ty::named("Num"))
-            }
+            Kind::Binary {
+                operator,
+                left,
+                right,
+            } => self.binary(*operator, left, right, expr.span, locals),
             Kind::Negate(inner) => {
                 self.expect(inner, &Ty::named("Num"), locals)?;
 
                 Ok(Ty::named("Num"))
             }
+            Kind::Not(inner) => {
+                self.expect(inner, &Ty::named("Bool"), locals)?;
+
+                Ok(Ty::named("Bool"))
+            }
+            Kind::If {
+                condition,
+                then,
+                otherwise,
+            } => {
+                self.expect(condition, &Ty::named("Bool"), locals)?;
+                let ty = self.infer(then, locals)?;
+                self.expect(otherwise, &ty, locals)?;
+
+                Ok(ty)
+            }
         }
+    }
+
+    fn binary(
+        &mut self,
+        operator: Operator,
+        left: &Expr,
+        right: &Expr,
+        span: Span,
+        locals: &mut Locals,
+    ) -> Result<Ty, Error> {
+        let (operands, result) = match operator {
+            Operator::Add | Operator::Subtract | Operator::Multiply | Operator::Divide => {
+                (Ty::named("Num"), Ty::named("Num"))
+            }
+            Operator::Less | Operator::LessEqual | Operator::Greater | Operator::GreaterEqual => {
+                (Ty::named("Num"), Ty::named("Bool"))
+            }
+            Operator::And | Operator::Or => (Ty::named("Bool"), Ty::named("Bool")),
+            Operator::Equal | Operator::NotEqual => (self.solver.fresh(), Ty::named("Bool")),
+        };
+
+        self.expect(left, &operands, locals)?;
+        self.expect(right, &operands, locals)?;
+
+        if let Ty::Function(_, _) = self.solver.shallow(&operands) {
+            return Err(Error::Incomparable {
+                span,
+                found: self.solver.show(&operands),
+            });
+        }
+
+        Ok(result)
     }
 
     fn name(&mut self, name: &str, span: Span, locals: &Locals) -> Result<Ty, Error> {

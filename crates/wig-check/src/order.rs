@@ -135,7 +135,16 @@ fn names(expr: &Expr, bound: &HashSet<String>, found: &mut Vec<String>) {
             names(left, bound, found);
             names(right, bound, found);
         }
-        Kind::Negate(inner) => names(inner, bound, found),
+        Kind::Negate(inner) | Kind::Not(inner) => names(inner, bound, found),
+        Kind::If {
+            condition,
+            then,
+            otherwise,
+        } => {
+            names(condition, bound, found);
+            names(then, bound, found);
+            names(otherwise, bound, found);
+        }
         _ => {}
     }
 }

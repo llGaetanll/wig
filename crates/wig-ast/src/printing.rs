@@ -7,6 +7,7 @@ use crate::parameter::Parameter;
 pub fn single(expr: &Expr) -> String {
     match &expr.kind {
         Kind::Number(value) => format!("{value}"),
+        Kind::Bool(value) => format!("{value}"),
         Kind::Text(value) => format!("\"{value}\""),
         Kind::Colour(value) => value.to_string(),
         Kind::Name(name) => name.clone(),
@@ -34,16 +35,31 @@ pub fn single(expr: &Expr) -> String {
             wrap(argument, Level::Atom)
         ),
         Kind::Negate(inner) => format!("-{}", wrap(inner, Level::Apply)),
+        Kind::Not(inner) => format!("!{}", wrap(inner, Level::Apply)),
+        Kind::If {
+            condition,
+            then,
+            otherwise,
+        } => format!(
+            "if {} then {} else {}",
+            single(condition),
+            single(then),
+            single(otherwise)
+        ),
         Kind::Binary {
             operator,
             left,
             right,
         } => {
             let own = level_of(*operator);
+            let first = match own {
+                Level::Compare => tighter(own),
+                _ => own,
+            };
 
             format!(
                 "{} {operator} {}",
-                wrap(left, own),
+                wrap(left, first),
                 wrap(right, tighter(own))
             )
         }
@@ -77,7 +93,8 @@ pub fn wrap(expr: &Expr, most: Level) -> String {
 pub fn level(expr: &Expr) -> Level {
     match &expr.kind {
         Kind::Apply { .. } => Level::Apply,
-        Kind::Negate(_) => Level::Negate,
+        Kind::Negate(_) | Kind::Not(_) => Level::Negate,
+        Kind::If { .. } => Level::Condition,
         Kind::Binary { operator, .. } => level_of(*operator),
         _ => Level::Atom,
     }
@@ -87,11 +104,22 @@ fn level_of(operator: Operator) -> Level {
     match operator {
         Operator::Multiply | Operator::Divide => Level::Product,
         Operator::Add | Operator::Subtract => Level::Sum,
+        Operator::Equal
+        | Operator::NotEqual
+        | Operator::Less
+        | Operator::LessEqual
+        | Operator::Greater
+        | Operator::GreaterEqual => Level::Compare,
+        Operator::And => Level::And,
+        Operator::Or => Level::Or,
     }
 }
 
 fn tighter(level: Level) -> Level {
     match level {
+        Level::Or => Level::And,
+        Level::And => Level::Compare,
+        Level::Compare => Level::Sum,
         Level::Sum => Level::Product,
         Level::Product => Level::Negate,
         found => found,

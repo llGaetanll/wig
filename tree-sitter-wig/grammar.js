@@ -70,17 +70,39 @@ module.exports = grammar({
       ),
 
     _expression: ($) =>
-      choice($._operand, $.binary_expression),
+      choice($._operand, $.binary_expression, $.if_expression),
+
+    if_expression: ($) =>
+      prec.right(
+        seq(
+          "if",
+          field("condition", $._expression),
+          "then",
+          field("then", $._expression),
+          "else",
+          field("else", $._expression),
+        ),
+      ),
 
     _operand: ($) => choice($._atom, $.application, $.unary_expression),
 
     binary_expression: ($) =>
       choice(
-        prec.left(1, seq($._expression, choice("+", "-"), $._expression)),
-        prec.left(2, seq($._expression, choice("*", "/"), $._expression)),
+        prec.left(1, seq($._expression, "||", $._expression)),
+        prec.left(2, seq($._expression, "&&", $._expression)),
+        prec.left(
+          3,
+          seq(
+            $._expression,
+            choice("==", "!=", "<", "<=", ">", ">="),
+            $._expression,
+          ),
+        ),
+        prec.left(4, seq($._expression, choice("+", "-"), $._expression)),
+        prec.left(5, seq($._expression, choice("*", "/"), $._expression)),
       ),
 
-    unary_expression: ($) => prec(3, seq("-", $._operand)),
+    unary_expression: ($) => prec(6, seq(choice("-", "!"), $._operand)),
 
     application: ($) =>
       seq(field("function", $._atom), repeat1($._atom)),
@@ -91,6 +113,7 @@ module.exports = grammar({
         $.path,
         $.identifier,
         $.number,
+        $.boolean,
         $.string,
         $.colour,
         $.record,
@@ -126,6 +149,8 @@ module.exports = grammar({
     type_identifier: ($) => /[A-Z][A-Za-z0-9_]*/,
 
     number: ($) => /\d+(\.\d+)?/,
+
+    boolean: ($) => choice("true", "false"),
 
     string: ($) => seq('"', repeat(choice(/[^"\\]+/, /\\./)), '"'),
 

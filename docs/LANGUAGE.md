@@ -77,6 +77,27 @@ reason.
 
 Dividing by zero is an error with a line and a column rather than an infinity.
 
+`true` and `false` are a `Bool`, and are keywords, so nothing can define them
+again. `<`, `<=`, `>` and `>=` compare numbers and nothing else, for the same
+reason `+` adds them and nothing else. `==` and `!=` take any two values of the
+same type, `a -> a -> Bool`: that is one rule for every type rather than one
+per type, so it is polymorphic without being overloaded and needs no type
+class. Records are equal when their fields are, whatever order they were
+written in. Two functions have no answer to whether they are equal, so
+comparing them is refused, by the checker when it can tell and when the
+program runs when it cannot. `&&`, `||` and a prefix `!` are logic, and `&&`
+and `||` stop as soon as their left side has decided.
+
+Comparisons bind looser than arithmetic and tighter than logic, so
+`1 + 1 == 2 && 2 < 3` means what it says. They do not chain: `1 < n < 3` is
+refused rather than read as `(1 < n) < 3`, which would compare a `Bool` with a
+number. `&&` binds tighter than `||`.
+
+`if c then a else b` is an expression, so it always has an `else`, and its two
+branches have one type between them. Only the branch taken is evaluated. It
+binds looser than everything else, so it extends as far right as it can, and
+an `if` given as an argument is written in parentheses.
+
 Children are the second argument, an ordinary list. There is no block syntax
 and no indentation rule: the formatting above is a convention a formatter can
 keep, not something the grammar knows about.
@@ -106,11 +127,11 @@ not an expression is a declaration, and the top level is a list of them —
 which is Haskell's answer too. A file is not an expression either: it is a
 module, and a module is a namespace rather than a value.
 
-Present: records, field access, lists, arithmetic, application, defaults,
-type inference with row-polymorphic records, type variables in signatures,
-modules. Absent: local bindings, state, effects, pattern matching,
-conditionals, an import statement, lambdas, tuples, partial application,
-optional fields, `Option`, named types, and any way to pipe.
+Present: records, field access, lists, arithmetic, booleans, comparisons,
+conditionals, application, defaults, type inference with row-polymorphic
+records, type variables in signatures, modules. Absent: local bindings, state,
+effects, pattern matching, an import statement, lambdas, tuples, partial
+application, optional fields, `Option`, named types, and any way to pipe.
 
 `tree-sitter-wig/install.sh` builds the parser and points neovim at it without
 writing anything into the neovim config.

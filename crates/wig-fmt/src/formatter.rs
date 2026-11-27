@@ -214,8 +214,44 @@ impl Formatter {
 
                 out
             }
+            Kind::If {
+                condition,
+                then,
+                otherwise,
+            } => self.condition(condition, then, otherwise, room),
             _ => vec![line],
         }
+    }
+
+    fn condition(
+        &self,
+        condition: &Expr,
+        then: &Expr,
+        otherwise: &Expr,
+        room: Room,
+    ) -> Vec<String> {
+        let mut out = vec![format!("if {} then", single(condition))];
+        out.extend(self.placed(then, Room::at(room.depth + 1)));
+
+        let pad = self.settings.pad(room.depth);
+
+        let Kind::If {
+            condition,
+            then,
+            otherwise,
+        } = &otherwise.kind
+        else {
+            out.push(format!("{pad}else"));
+            out.extend(self.placed(otherwise, Room::at(room.depth + 1).before(room.reserved)));
+
+            return out;
+        };
+
+        let mut chain = self.condition(condition, then, otherwise, room);
+        chain[0] = format!("{pad}else {}", chain[0]);
+        out.extend(chain);
+
+        out
     }
 
     fn item(&self, room: Room, last: bool) -> Room {
@@ -262,6 +298,11 @@ fn breaks(expr: &Expr) -> bool {
         Kind::List(items) => !items.is_empty(),
         Kind::Record(fields) => fields.iter().any(|(_, value)| breaks(value)),
         Kind::Apply { function, argument } => breaks(function) || breaks(argument),
+        Kind::If {
+            condition,
+            then,
+            otherwise,
+        } => breaks(condition) || breaks(then) || breaks(otherwise),
         _ => false,
     }
 }
@@ -327,6 +368,41 @@ mod tests {
     #[test]
     fn a_type_variable_and_an_open_record_are_written_as_they_are_read() {
         let source = "wide : { width : a | r } -> a\nlet wide r = r.width\n\nlet same x = x\n";
+
+        assert_eq!(format(source), source);
+    }
+
+    #[test]
+    fn a_short_condition_stays_on_one_line() {
+        let source = "let pick n = if n > 2 && !small n then 1 else 2\n";
+
+        assert_eq!(format(source), source);
+    }
+
+    #[test]
+    fn a_long_condition_puts_each_branch_under_it() {
+        let source = concat!(
+            "let shade n = if n > 100 then theme.accent else if n > 50 then ",
+            "theme.muted else theme.paper\n"
+        );
+
+        assert_eq!(
+            format(source).lines().collect::<Vec<&str>>(),
+            vec![
+                "let shade n =",
+                "    if n > 100 then",
+                "        theme.accent",
+                "    else if n > 50 then",
+                "        theme.muted",
+                "    else",
+                "        theme.paper",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_comparison_inside_a_comparison_keeps_its_parentheses() {
+        let source = "let same a b c = (a == b) == c\n";
 
         assert_eq!(format(source), source);
     }

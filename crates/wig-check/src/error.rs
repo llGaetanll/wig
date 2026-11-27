@@ -42,6 +42,10 @@ pub enum Error {
         span: Span,
         found: String,
     },
+    Incomparable {
+        span: Span,
+        found: String,
+    },
 }
 
 impl Error {
@@ -54,7 +58,8 @@ impl Error {
             | Self::MissingArgument { span, .. }
             | Self::Arity { span, .. }
             | Self::Recursive { span }
-            | Self::Entry { span, .. } => *span,
+            | Self::Entry { span, .. }
+            | Self::Incomparable { span, .. } => *span,
         }
     }
 }
@@ -86,6 +91,12 @@ impl Display for Error {
             }
             Self::Entry { span, found } => {
                 write!(f, "{span}: {ENTRY} must be a Node, found {found}")
+            }
+            Self::Incomparable { span, found } => {
+                write!(
+                    f,
+                    "{span}: two functions cannot be compared, and these are {found}"
+                )
             }
         }
     }

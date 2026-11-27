@@ -5,4 +5,8 @@ pub enum Level {
     Negate,
     Product,
     Sum,
+    Compare,
+    And,
+    Or,
+    Condition,
 }

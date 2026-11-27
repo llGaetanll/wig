@@ -27,6 +27,9 @@ pub enum Error {
         span: Span,
         name: String,
     },
+    Chained {
+        span: Span,
+    },
 }
 
 impl Error {
@@ -36,7 +39,8 @@ impl Error {
             | Self::UnexpectedEnd { span, .. }
             | Self::NoEquation { span, .. }
             | Self::PublicSignature { span, .. }
-            | Self::LetSignature { span, .. } => *span,
+            | Self::LetSignature { span, .. }
+            | Self::Chained { span } => *span,
         }
     }
 }
@@ -63,6 +67,12 @@ impl Display for Error {
             }
             Self::LetSignature { span, name } => {
                 write!(f, "{span}: the signature of {name} is written without let")
+            }
+            Self::Chained { span } => {
+                write!(
+                    f,
+                    "{span}: comparisons do not chain; join them with && instead"
+                )
             }
         }
     }

@@ -61,7 +61,16 @@ impl Lexer {
         let found = self.characters[self.at];
 
         match found {
+            '=' if self.look(1) == Some('=') => Ok(self.double(Token::EqualEqual)),
             '=' => Ok(self.single(Token::Equals)),
+            '!' if self.look(1) == Some('=') => Ok(self.double(Token::BangEqual)),
+            '!' => Ok(self.single(Token::Bang)),
+            '<' if self.look(1) == Some('=') => Ok(self.double(Token::LessEqual)),
+            '<' => Ok(self.single(Token::Less)),
+            '>' if self.look(1) == Some('=') => Ok(self.double(Token::GreaterEqual)),
+            '>' => Ok(self.single(Token::Greater)),
+            '&' if self.look(1) == Some('&') => Ok(self.double(Token::AndAnd)),
+            '|' if self.look(1) == Some('|') => Ok(self.double(Token::OrOr)),
             ',' => Ok(self.single(Token::Comma)),
             '|' => Ok(self.single(Token::Pipe)),
             '.' => Ok(self.single(Token::Dot)),
@@ -206,6 +215,11 @@ impl Lexer {
         match word.as_str() {
             "let" => Token::Let,
             "pub" => Token::Pub,
+            "if" => Token::If,
+            "then" => Token::Then,
+            "else" => Token::Else,
+            "true" => Token::True,
+            "false" => Token::False,
             _ if word.starts_with(char::is_uppercase) => Token::TypeIdentifier(word),
             _ => Token::Identifier(word),
         }
@@ -257,6 +271,12 @@ impl Lexer {
         self.at += 1;
         self.line += 1;
         self.start_of_line = self.at;
+    }
+
+    fn double(&mut self, token: Token) -> Token {
+        self.at += 2;
+
+        token
     }
 
     fn single(&mut self, token: Token) -> Token {

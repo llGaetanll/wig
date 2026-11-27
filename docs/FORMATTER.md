@@ -83,6 +83,12 @@ it away, because it is choosing the one spelling.
 and `let swatch { .. } =`, ever, and at most one blank line between
 definitions.
 
+**A condition is one line, or one branch per line.** `if c then a else b`
+stays on its line when it fits. When it does not, the condition stays with the
+`if`, each branch indents under it, and `else` sits under the `if`. An `else`
+that is another `if` is written `else if` on one line, and once one link of a
+chain breaks every link does, for the same reason every item of a list does.
+
 **Binary operators get spaces, prefix minus does not.** `width - margin * 2`,
 and `{ x = -4 }`. This is where the formatter earns its keep: `half 20 -1`
 parses as `half 20 - 1`, so that is how the formatter writes it. The one

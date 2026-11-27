@@ -209,7 +209,79 @@ impl Parser {
     }
 
     fn expression(&mut self) -> Result<Expr, Error> {
-        self.sum()
+        if self.peek() == Some(&Token::If) {
+            return self.condition();
+        }
+
+        self.or()
+    }
+
+    fn condition(&mut self) -> Result<Expr, Error> {
+        let span = self.span();
+        self.expect(&Token::If)?;
+        let condition = self.expression()?;
+        self.expect(&Token::Then)?;
+        let then = self.expression()?;
+        self.expect(&Token::Else)?;
+        let otherwise = self.expression()?;
+
+        Ok(Expr {
+            kind: Kind::If {
+                condition: Box::new(condition),
+                then: Box::new(then),
+                otherwise: Box::new(otherwise),
+            },
+            span: span.to(self.ended()),
+        })
+    }
+
+    fn or(&mut self) -> Result<Expr, Error> {
+        let mut left = self.and()?;
+
+        while self.eat(&Token::OrOr) {
+            left = binary(Operator::Or, left, self.and()?);
+        }
+
+        Ok(left)
+    }
+
+    fn and(&mut self) -> Result<Expr, Error> {
+        let mut left = self.comparison()?;
+
+        while self.eat(&Token::AndAnd) {
+            left = binary(Operator::And, left, self.comparison()?);
+        }
+
+        Ok(left)
+    }
+
+    fn comparison(&mut self) -> Result<Expr, Error> {
+        let left = self.sum()?;
+
+        let Some(operator) = self.comparator() else {
+            return Ok(left);
+        };
+
+        self.at += 1;
+        let compared = binary(operator, left, self.sum()?);
+
+        if self.comparator().is_some() {
+            return Err(Error::Chained { span: self.span() });
+        }
+
+        Ok(compared)
+    }
+
+    fn comparator(&self) -> Option<Operator> {
+        match self.peek()? {
+            Token::EqualEqual => Some(Operator::Equal),
+            Token::BangEqual => Some(Operator::NotEqual),
+            Token::Less => Some(Operator::Less),
+            Token::LessEqual => Some(Operator::LessEqual),
+            Token::Greater => Some(Operator::Greater),
+            Token::GreaterEqual => Some(Operator::GreaterEqual),
+            _ => None,
+        }
     }
 
     fn sum(&mut self) -> Result<Expr, Error> {
@@ -254,6 +326,15 @@ impl Parser {
             });
         }
 
+        if self.eat(&Token::Bang) {
+            let inner = self.negated()?;
+
+            return Ok(Expr {
+                kind: Kind::Not(Box::new(inner)),
+                span: span.to(self.ended()),
+            });
+        }
+
         self.applied()
     }
 
@@ -290,6 +371,8 @@ impl Parser {
             self.peek(),
             Some(
                 Token::Identifier(_)
+                    | Token::True
+                    | Token::False
                     | Token::Number(_)
                     | Token::Text(_)
                     | Token::Colour(_)
@@ -329,6 +412,8 @@ impl Parser {
             _ => {
                 let kind = match self.take("an expression")? {
                     Token::Number(value) => Kind::Number(value),
+                    Token::True => Kind::Bool(true),
+                    Token::False => Kind::Bool(false),
                     Token::Text(value) => Kind::Text(value),
                     Token::Colour(value) => Kind::Colour(value),
                     Token::Identifier(name) => Kind::Name(self.path(name)?),

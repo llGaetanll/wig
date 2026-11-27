@@ -55,11 +55,28 @@
 ] @keyword
 
 [
+  "if"
+  "then"
+  "else"
+] @keyword.conditional
+
+(boolean) @boolean
+
+[
   "="
   ":"
   "->"
   "::"
   "|"
+  "=="
+  "!="
+  "<"
+  "<="
+  ">"
+  ">="
+  "&&"
+  "||"
+  "!"
   "."
   "+"
   "-"

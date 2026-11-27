@@ -13,7 +13,7 @@ pub const SOURCES: &str = "src";
 pub const MAIN: &str = "main.wig";
 pub const ENTRY: &str = "main";
 
-const KEYWORDS: [&str; 2] = ["let", "pub"];
+const KEYWORDS: [&str; 7] = ["let", "pub", "if", "then", "else", "true", "false"];
 
 pub struct Project {
     pub root: PathBuf,

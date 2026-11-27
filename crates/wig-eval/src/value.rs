@@ -4,6 +4,7 @@ use wig_tree::Node;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Number(f64),
+    Bool(bool),
     Text(String),
     Colour(Color),
     Record(Vec<(String, Value)>),
@@ -16,6 +17,7 @@ impl Value {
     pub fn name(&self) -> &'static str {
         match self {
             Self::Number(_) => "a number",
+            Self::Bool(_) => "a boolean",
             Self::Text(_) => "a string",
             Self::Colour(_) => "a colour",
             Self::Record(_) => "a record",

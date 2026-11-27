@@ -86,6 +86,7 @@ impl Program {
     ) -> Result<Value, Error> {
         match &expr.kind {
             Kind::Number(value) => Ok(Value::Number(*value)),
+            Kind::Bool(value) => Ok(Value::Bool(*value)),
             Kind::Text(value) => Ok(Value::Text(value.clone())),
             Kind::Colour(value) => Ok(Value::Colour(*value)),
             Kind::Name(name) => self.name(name, expr.span, locals, running),
@@ -110,17 +111,77 @@ impl Program {
                 operator,
                 left,
                 right,
-            } => {
+            } => self.binary(*operator, left, right, expr.span, locals, running),
+            Kind::Negate(inner) => Ok(Value::Number(-self.number(inner, locals, running)?)),
+            Kind::Not(inner) => Ok(Value::Bool(!self.boolean(inner, locals, running)?)),
+            Kind::If {
+                condition,
+                then,
+                otherwise,
+            } => match self.boolean(condition, locals, running)? {
+                true => self.eval(then, locals, running),
+                false => self.eval(otherwise, locals, running),
+            },
+        }
+    }
+
+    fn binary(
+        &self,
+        operator: Operator,
+        left: &Expr,
+        right: &Expr,
+        span: Span,
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        match operator {
+            Operator::And => Ok(Value::Bool(
+                self.boolean(left, locals, running)? && self.boolean(right, locals, running)?,
+            )),
+            Operator::Or => Ok(Value::Bool(
+                self.boolean(left, locals, running)? || self.boolean(right, locals, running)?,
+            )),
+            Operator::Equal | Operator::NotEqual => {
+                let left = self.eval(left, locals, running)?;
+                let right = self.eval(right, locals, running)?;
+                let same = same(&left, &right).ok_or(Error::Incomparable { span })?;
+
+                Ok(Value::Bool(same == (operator == Operator::Equal)))
+            }
+            _ => {
                 let left = self.number(left, locals, running)?;
                 let right = self.number(right, locals, running)?;
 
-                if *operator == Operator::Divide && right == 0.0 {
-                    return Err(Error::DivideByZero { span: expr.span });
-                }
-
-                Ok(Value::Number(operator.apply(left, right)))
+                Ok(match operator {
+                    Operator::Add => Value::Number(left + right),
+                    Operator::Subtract => Value::Number(left - right),
+                    Operator::Multiply => Value::Number(left * right),
+                    Operator::Divide if right == 0.0 => {
+                        return Err(Error::DivideByZero { span });
+                    }
+                    Operator::Divide => Value::Number(left / right),
+                    Operator::Less => Value::Bool(left < right),
+                    Operator::LessEqual => Value::Bool(left <= right),
+                    Operator::Greater => Value::Bool(left > right),
+                    _ => Value::Bool(left >= right),
+                })
             }
-            Kind::Negate(inner) => Ok(Value::Number(-self.number(inner, locals, running)?)),
+        }
+    }
+
+    fn boolean(
+        &self,
+        expr: &Expr,
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<bool, Error> {
+        match self.eval(expr, locals, running)? {
+            Value::Bool(value) => Ok(value),
+            found => Err(Error::WrongType {
+                span: expr.span,
+                wanted: "a boolean",
+                found: found.name(),
+            }),
         }
     }
 
@@ -398,4 +459,41 @@ fn bind(
     }
 
     Ok(())
+}
+
+fn same(left: &Value, right: &Value) -> Option<bool> {
+    match (left, right) {
+        (Value::Function(_), _) | (_, Value::Function(_)) => None,
+        (Value::Record(left), Value::Record(right)) => {
+            if left.len() != right.len() {
+                return Some(false);
+            }
+
+            for (name, value) in left {
+                let Some((_, other)) = right.iter().find(|(field, _)| field == name) else {
+                    return Some(false);
+                };
+
+                if !same(value, other)? {
+                    return Some(false);
+                }
+            }
+
+            Some(true)
+        }
+        (Value::List(left), Value::List(right)) => {
+            if left.len() != right.len() {
+                return Some(false);
+            }
+
+            for (value, other) in left.iter().zip(right) {
+                if !same(value, other)? {
+                    return Some(false);
+                }
+            }
+
+            Some(true)
+        }
+        (left, right) => Some(left == right),
+    }
 }
