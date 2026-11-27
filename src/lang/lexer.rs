@@ -157,7 +157,7 @@ impl Lexer {
                 return Err(Error::BadColour {
                     span,
                     found: format!("#{digits}"),
-                })
+                });
             }
         };
 

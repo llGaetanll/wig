@@ -1,0 +1,5 @@
+# Cargo build output.
+target/
+
+# Generated tree-sitter parser for the wig language.
+tree-sitter-wig/src/

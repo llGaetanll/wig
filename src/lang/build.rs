@@ -26,7 +26,7 @@ pub fn element(
                 name: name.to_owned(),
                 wanted: 1,
                 found: 2,
-            })
+            });
         }
     };
 
@@ -45,7 +45,7 @@ pub fn element(
                     span,
                     element: name,
                     field,
-                })
+                });
             }
         }
     }
@@ -66,7 +66,7 @@ pub fn element(
                     span,
                     element: name,
                     field: "content",
-                })
+                });
             }
         },
         _ => Element::Box,
@@ -133,7 +133,7 @@ fn position(value: Value, span: Span) -> Result<Position, Error> {
                     span,
                     element: "a position",
                     field: field.to_owned(),
-                })
+                });
             }
         }
     }
@@ -166,11 +166,11 @@ fn nodes(value: Value, span: Span) -> Result<Vec<Node>, Error> {
 #[cfg(test)]
 mod tests {
     use crate::color::Color;
-    use crate::lang::attributes::attributes;
     use crate::lang::attributes::ELEMENTS;
+    use crate::lang::attributes::attributes;
     use crate::lang::build::element;
-    use crate::lang::r#type::Type;
     use crate::lang::span::Span;
+    use crate::lang::r#type::Type;
     use crate::lang::value::Value;
 
     fn sample(of: &Type) -> Value {

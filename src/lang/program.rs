@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use crate::lang::attributes::signature;
 use crate::lang::attributes::ELEMENTS;
+use crate::lang::attributes::signature;
 use crate::lang::build::element as element_from;
 use crate::lang::checker::Checker;
 use crate::lang::definition::Definition;
@@ -12,8 +12,8 @@ use crate::lang::lexer::Lexer;
 use crate::lang::operator::Operator;
 use crate::lang::parameter::Parameter;
 use crate::lang::parser::Parser;
-use crate::lang::r#type::Type;
 use crate::lang::span::Span;
+use crate::lang::r#type::Type;
 use crate::lang::value::Value;
 use crate::node::Node;
 

@@ -4,10 +4,10 @@ use crate::lang::expr::Expr;
 use crate::lang::expr::Kind;
 use crate::lang::operator::Operator;
 use crate::lang::parameter::Parameter;
-use crate::lang::r#type::Type;
 use crate::lang::span::Span;
 use crate::lang::spanned::Spanned;
 use crate::lang::token::Token;
+use crate::lang::r#type::Type;
 use crate::lang::type_field::TypeField;
 
 pub struct Parser {
@@ -63,7 +63,7 @@ impl Parser {
                     return Err(Error::NoEquation {
                         span,
                         name: earlier,
-                    })
+                    });
                 }
                 None => return Err(Error::NoSignature { span, name }),
             }
@@ -298,7 +298,7 @@ impl Parser {
                             span,
                             wanted: "an expression".into(),
                             found: found.to_string(),
-                        })
+                        });
                     }
                 };
 

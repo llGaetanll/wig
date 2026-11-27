@@ -1,0 +1,13 @@
+#!/bin/sh
+files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs')
+[ -z "$files" ] && exit 0
+
+rustfmt +nightly --edition 2024 --check $files >/dev/null 2>&1 || {
+    echo "pre-commit: staged code is not formatted; run cargo +nightly fmt --all and re-stage" >&2
+    exit 1
+}
+
+cargo clippy --all-targets -q -- -D warnings >/dev/null 2>&1 || {
+    echo "pre-commit: clippy is not clean; run cargo clippy --all-targets and fix the lints" >&2
+    exit 1
+}

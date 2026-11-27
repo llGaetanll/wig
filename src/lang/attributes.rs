@@ -2,8 +2,8 @@ use crate::color::Color;
 use crate::lang::attribute::Attribute;
 use crate::lang::expr::Expr;
 use crate::lang::expr::Kind;
-use crate::lang::r#type::Type;
 use crate::lang::span::Span;
+use crate::lang::r#type::Type;
 use crate::lang::type_field::TypeField;
 
 pub const ELEMENTS: [&str; 2] = ["box", "text"];

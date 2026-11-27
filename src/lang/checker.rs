@@ -7,8 +7,8 @@ use crate::lang::error::Error;
 use crate::lang::expr::Expr;
 use crate::lang::expr::Kind;
 use crate::lang::parameter::Parameter;
-use crate::lang::r#type::Type;
 use crate::lang::span::Span;
+use crate::lang::r#type::Type;
 use crate::lang::type_field::TypeField;
 
 const BASES: [&str; 4] = ["Num", "Str", "Color", "Node"];
