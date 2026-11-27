@@ -3,19 +3,19 @@
     is derived, so the margin and the step are written once each.
 ]]--
 
-    margin : Num
+margin : Num
 let margin = 24
 
-    width : Num
+width : Num
 let width = 320
 
-    step : Num
+step : Num
 let step = 18
 
-    row : Num
+row : Num
 let row = 156
 
-    main : Node
+main : Node
 let main =
     ui::panel { id = "card", width, height = 200 } [
         ui::swatch {

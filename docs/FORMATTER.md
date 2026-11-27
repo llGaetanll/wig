@@ -70,35 +70,18 @@ is the column the argument starts at, not the depth it is nested at — the
 same call formats differently inside a list than at the top of a body, which
 is the point.
 
-**Nothing is aligned across lines that are not one definition.** `=` signs
-are not lined up across neighbouring fields. Alignment looks tidy in a
-finished file and is unstable in a living one: a field with a longer name
-reflows the whole block, so a one-token edit shows up as a ten-line diff.
+**Nothing is aligned.** `=` signs are not lined up across neighbouring
+fields. Alignment looks tidy in a finished file and is unstable in a living
+one: a field with a longer name reflows the whole block, so a one-token edit
+shows up as a ten-line diff. This is the thing that just bit the demo.
 
 **No trailing commas.** The grammar allows one so that a hand-written list
 can be reordered without touching its last line, but the formatter normalises
 it away, because it is choosing the one spelling.
 
-**A signature stays with its equation, and its name sits over the
-equation's.** No blank line between `swatch :` and `let swatch { .. } =`,
-ever, and at most one blank line between definitions. The signature is
-indented by the width of what starts the equation, four spaces under `let`
-and eight under `pub let`, so the name is read in one column:
-
-```wig
-    margin : Num
-let margin = 24
-
-        panel : { id : Str } -> [Node] -> Node
-pub let panel { id } cs = box { id, width = 1, height = 1 } cs
-```
-
-This is the one alignment the formatter does, and it is not the unstable
-kind: what decides it is the definition's own keyword, never a neighbour, so
-no edit to one definition moves a line of another. Making a definition `pub`
-moves its signature four columns, which is the edit saying what it did. The
-padding is spaces even when indentation is tabs, because it lines up text
-rather than marking depth.
+**A signature stays with its equation.** No blank line between `swatch :`
+and `let swatch { .. } =`, ever, and at most one blank line between
+definitions.
 
 **Binary operators get spaces, prefix minus does not.** `width - margin * 2`,
 and `{ x = -4 }`. This is where the formatter earns its keep: `half 20 -1`

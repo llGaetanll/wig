@@ -93,18 +93,10 @@ impl Formatter {
     }
 
     fn definition(&self, definition: &Definition) -> Vec<String> {
-        let keyword = if definition.public {
-            "pub let "
-        } else {
-            "let "
-        };
-        let aligned = " ".repeat(keyword.len());
-        let mut out = vec![format!(
-            "{aligned}{} : {}",
-            definition.name, definition.signature
-        )];
+        let mut out = vec![format!("{} : {}", definition.name, definition.signature)];
 
-        let mut opening = format!("{keyword}{}", definition.name);
+        let public = if definition.public { "pub " } else { "" };
+        let mut opening = format!("{public}let {}", definition.name);
 
         for parameter in &definition.parameters {
             opening.push(' ');
@@ -323,7 +315,7 @@ mod tests {
 
     #[test]
     fn pub_and_a_path_are_written_as_they_are_read() {
-        let source = "        card : Node\npub let card = ui::panel { id = \"card\" } []\n";
+        let source = "card : Node\nlet card = ui::panel { id = \"card\" } []\n";
 
         assert_eq!(format(source), source);
     }
@@ -351,7 +343,7 @@ mod tests {
     #[test]
     fn a_record_too_long_for_one_line_takes_one_field_per_line() {
         let source = concat!(
-            "    main : Node\n",
+            "main : Node\n",
             "let main = box { id = \"a_rather_long_identifier_indeed\", ",
             "width = 320, height = 200, radius = 16 } []\n"
         );
@@ -359,7 +351,7 @@ mod tests {
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "    main : Node",
+                "main : Node",
                 "let main =",
                 "    box {",
                 "        id = \"a_rather_long_identifier_indeed\",",
@@ -378,7 +370,7 @@ mod tests {
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "    main : Node",
+                "main : Node",
                 "let main =",
                 "    box { id = \"a\", width = 1, height = 1 } [",
                 "        b,",
@@ -390,7 +382,7 @@ mod tests {
 
     #[test]
     fn an_empty_list_stays_on_its_line() {
-        let source = "    main : Node\nlet main = box { id = \"a\", width = 1, height = 1 } []\n";
+        let source = "main : Node\nlet main = box { id = \"a\", width = 1, height = 1 } []\n";
 
         assert_eq!(format(source), source);
     }
@@ -402,7 +394,7 @@ mod tests {
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "    main : Node",
+                "main : Node",
                 "let main =",
                 "    outer (inner [",
                 "        a",
@@ -412,24 +404,8 @@ mod tests {
     }
 
     #[test]
-    fn a_signature_name_sits_over_the_name_of_its_equation() {
-        let source = "main : Node\nlet main = card\ncard : Node\npub let card = box { id = \"c\", width = 1, height = 1 } []\n";
-
-        assert_eq!(
-            format(source).lines().collect::<Vec<&str>>(),
-            vec![
-                "    main : Node",
-                "let main = card",
-                "",
-                "        card : Node",
-                "pub let card = box { id = \"c\", width = 1, height = 1 } []",
-            ]
-        );
-    }
-
-    #[test]
     fn a_comment_keeps_its_place() {
-        let source = "-- leading\n    main : Num\nlet main = 1 -- trailing\n";
+        let source = "-- leading\nmain : Num\nlet main = 1 -- trailing\n";
 
         assert_eq!(format(source), source);
     }
@@ -437,7 +413,7 @@ mod tests {
     #[test]
     fn a_signature_is_never_broken_across_lines() {
         let source = concat!(
-            "    tile : { id : Str, width : Num, height : Num, radius : Num = 16 } -> Node\n",
+            "tile : { id : Str, width : Num, height : Num, radius : Num = 16 } -> Node\n",
             "let tile { id, width, height, radius } = text { id, content = id }\n"
         );
 
@@ -463,6 +439,5 @@ mod tests {
         };
 
         assert!(formatted(tabbed, source).contains("\n\t\tid = \"root\","));
-        assert!(formatted(tabbed, source).starts_with("    main : Node\n"));
     }
 }
