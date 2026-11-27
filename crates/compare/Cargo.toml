@@ -1,0 +1,10 @@
+[package]
+name = "wig-compare"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-gtk.workspace = true
+wig-svg.workspace = true
+wig-tree.workspace = true
+gtk.workspace = true

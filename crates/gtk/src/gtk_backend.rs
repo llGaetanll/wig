@@ -12,7 +12,7 @@ use gtk_layer_shell::Layer;
 use gtk_layer_shell::LayerShell;
 use tracing::error;
 
-use crate::backend::Backend;
+use wig_backend::Backend;
 use wig_tree::Element;
 use wig_tree::FONT_FAMILY;
 use wig_tree::FONT_SIZE;

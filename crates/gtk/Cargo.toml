@@ -1,0 +1,11 @@
+[package]
+name = "wig-gtk"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-backend.workspace = true
+wig-tree.workspace = true
+gtk.workspace = true
+gtk-layer-shell.workspace = true
+tracing.workspace = true

@@ -10,9 +10,9 @@ use clap::Parser;
 use tracing::error;
 use tracing::info;
 use tracing::warn;
-use wig_render::Backend;
-use wig_render::GtkBackend;
-use wig_render::SvgBackend;
+use wig_backend::Backend;
+use wig_gtk::GtkBackend;
+use wig_svg::SvgBackend;
 
 use crate::args::Args;
 use crate::command::Command;
@@ -52,7 +52,7 @@ fn compare(dir: &Path) {
         return;
     }
 
-    match wig_render::compare(&opening().sample(0.5), dir) {
+    match wig_compare::compare(&opening().sample(0.5), dir) {
         Ok(report) => info!(
             differing = report.differing,
             total = report.total(),

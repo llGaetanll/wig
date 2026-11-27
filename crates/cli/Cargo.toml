@@ -9,9 +9,12 @@ path = "src/main.rs"
 
 [dependencies]
 wig-animate.workspace = true
+wig-backend.workspace = true
 wig-compile.workspace = true
 wig-fmt.workspace = true
-wig-render.workspace = true
+wig-compare.workspace = true
+wig-gtk.workspace = true
+wig-svg.workspace = true
 wig-tree.workspace = true
 clap.workspace = true
 gtk.workspace = true

@@ -8,8 +8,8 @@ use gtk::glib::Bytes;
 use gtk::glib::Error;
 
 use crate::comparison::Comparison;
-use crate::gtk_image::to_pixbuf;
-use crate::svg::to_svg;
+use wig_gtk::to_pixbuf;
+use wig_svg::to_svg;
 use wig_tree::Node;
 
 const TOLERANCE: u8 = 16;

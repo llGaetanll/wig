@@ -9,14 +9,17 @@ edition = "2024"
 [workspace.dependencies]
 wig-animate = { path = "crates/animate" }
 wig-ast = { path = "crates/ast" }
+wig-backend = { path = "crates/backend" }
 wig-check = { path = "crates/check" }
+wig-compare = { path = "crates/compare" }
 wig-compile = { path = "crates/compile" }
 wig-elements = { path = "crates/elements" }
 wig-eval = { path = "crates/eval" }
 wig-fmt = { path = "crates/fmt" }
+wig-gtk = { path = "crates/gtk" }
 wig-lex = { path = "crates/lex" }
 wig-parse = { path = "crates/parse" }
-wig-render = { path = "crates/render" }
+wig-svg = { path = "crates/svg" }
 wig-tree = { path = "crates/tree" }
 clap = { version = "4.6.9", features = ["derive"] }
 gtk = "0.18"

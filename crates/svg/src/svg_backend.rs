@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use tracing::error;
 use tracing::info;
 
-use crate::backend::Backend;
 use crate::svg::to_svg;
+use wig_backend::Backend;
 use wig_tree::Node;
 
 pub struct SvgBackend {

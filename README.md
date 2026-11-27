@@ -26,12 +26,11 @@ ones before it:
 | `wig-compile` | the four of them in order, and the errors they raise |
 | `wig-fmt` | definitions back to text |
 | `wig-animate` | between two trees, over time |
-| `wig-render` | a tree to GTK or to SVG, and the two compared |
+| `wig-backend` | the one trait a backend implements |
+| `wig-svg` | a tree to SVG |
+| `wig-gtk` | a tree to a GTK window, and to a PNG |
+| `wig-compare` | the two backends against each other, pixel by pixel |
 | `wig-cli` | the `wig` binary |
-
-Each error belongs to the crate that can raise it, so a lexer cannot report
-a type mismatch and a checker cannot divide by zero. `wig-compile` holds the
-one enum that covers the lot.
 
 ## Working on it
 
@@ -42,5 +41,6 @@ cargo run -p wig-cli -- fmt components
 tree-sitter-wig/install.sh            # the parser and queries, for neovim
 ```
 
-`cargo test -p wig-check` does not build GTK: nothing from `wig-lex`
-through `wig-fmt` depends on it.
+`cargo test -p wig-check` does not build GTK, and neither does
+`cargo test -p wig-svg`: only `wig-gtk`, `wig-compare` and the binary
+depend on it.

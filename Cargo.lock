@@ -1017,6 +1017,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wig-backend"
+version = "0.1.0"
+dependencies = [
+ "wig-tree",
+]
+
+[[package]]
 name = "wig-check"
 version = "0.1.0"
 dependencies = [
@@ -1035,9 +1042,22 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "wig-animate",
+ "wig-backend",
+ "wig-compare",
  "wig-compile",
  "wig-fmt",
- "wig-render",
+ "wig-gtk",
+ "wig-svg",
+ "wig-tree",
+]
+
+[[package]]
+name = "wig-compare"
+version = "0.1.0"
+dependencies = [
+ "gtk",
+ "wig-gtk",
+ "wig-svg",
  "wig-tree",
 ]
 
@@ -1085,6 +1105,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wig-gtk"
+version = "0.1.0"
+dependencies = [
+ "gtk",
+ "gtk-layer-shell",
+ "tracing",
+ "wig-backend",
+ "wig-tree",
+]
+
+[[package]]
 name = "wig-lex"
 version = "0.1.0"
 dependencies = [
@@ -1100,12 +1131,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "wig-render"
+name = "wig-svg"
 version = "0.1.0"
 dependencies = [
- "gtk",
- "gtk-layer-shell",
  "tracing",
+ "wig-backend",
  "wig-tree",
 ]
 
