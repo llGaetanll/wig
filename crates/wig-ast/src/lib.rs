@@ -1,6 +1,7 @@
 pub mod definition;
 pub mod expr;
 pub mod level;
+pub mod name;
 pub mod operator;
 pub mod parameter;
 pub mod printing;
@@ -11,6 +12,7 @@ pub use crate::definition::Definition;
 pub use crate::expr::Expr;
 pub use crate::expr::Kind;
 pub use crate::level::Level;
+pub use crate::name::Name;
 pub use crate::operator::Operator;
 pub use crate::parameter::Parameter;
 pub use crate::printing::level;

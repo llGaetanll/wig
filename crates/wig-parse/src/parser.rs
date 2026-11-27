@@ -2,6 +2,7 @@ use crate::error::Error;
 use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
+use wig_ast::Name;
 use wig_ast::Operator;
 use wig_ast::Parameter;
 use wig_ast::Type;
@@ -52,6 +53,7 @@ impl Parser {
             }
 
             self.expect(&Token::Let)?;
+            let site = self.span();
             let name = self.name()?;
 
             if self.peek() == Some(&Token::Colon) {
@@ -77,6 +79,7 @@ impl Parser {
 
             out.push(Definition {
                 name,
+                site,
                 public,
                 signature,
                 parameters,
@@ -187,17 +190,17 @@ impl Parser {
 
     fn parameter(&mut self) -> Result<Parameter, Error> {
         if !self.eat(&Token::OpenBrace) {
-            return Ok(Parameter::Name(self.name()?));
+            return Ok(Parameter::Name(self.named()?));
         }
 
-        let mut fields = vec![self.name()?];
+        let mut fields = vec![self.named()?];
 
         while self.eat(&Token::Comma) {
             if self.peek() == Some(&Token::CloseBrace) {
                 break;
             }
 
-            fields.push(self.name()?);
+            fields.push(self.named()?);
         }
 
         self.expect(&Token::CloseBrace)?;
@@ -412,6 +415,13 @@ impl Parser {
         }
 
         Ok(path)
+    }
+
+    fn named(&mut self) -> Result<Name, Error> {
+        let span = self.span();
+        let text = self.name()?;
+
+        Ok(Name { text, span })
     }
 
     fn name(&mut self) -> Result<String, Error> {

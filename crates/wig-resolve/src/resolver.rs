@@ -5,7 +5,6 @@ use std::collections::HashSet;
 use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
-use wig_ast::Parameter;
 use wig_ast::Type;
 use wig_elements::ELEMENTS;
 use wig_lex::Span;
@@ -83,10 +82,9 @@ impl Resolver {
         };
 
         for parameter in &definition.parameters {
-            match parameter {
-                Parameter::Name(name) => scope.locals.push(name.clone()),
-                Parameter::Fields(fields) => scope.locals.extend(fields.iter().cloned()),
-            }
+            scope
+                .locals
+                .extend(parameter.names().into_iter().map(|name| name.text.clone()));
         }
 
         let body = self.expr(&definition.body, scope);

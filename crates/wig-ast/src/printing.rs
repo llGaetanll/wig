@@ -52,8 +52,12 @@ pub fn single(expr: &Expr) -> String {
 
 pub fn pattern(parameter: &Parameter) -> String {
     match parameter {
-        Parameter::Name(name) => name.clone(),
-        Parameter::Fields(fields) => format!("{{ {} }}", fields.join(", ")),
+        Parameter::Name(name) => name.text.clone(),
+        Parameter::Fields(fields) => {
+            let names: Vec<&str> = fields.iter().map(|field| field.text.as_str()).collect();
+
+            format!("{{ {} }}", names.join(", "))
+        }
     }
 }
 

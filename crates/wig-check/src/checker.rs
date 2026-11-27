@@ -175,7 +175,7 @@ impl<'a> Checker<'a> {
     ) -> Result<(), Error> {
         let names = match parameter {
             Parameter::Name(name) => {
-                locals.push((name.clone(), declared.clone()));
+                locals.push((name.text.clone(), declared.clone()));
 
                 return Ok(());
             }
@@ -184,7 +184,7 @@ impl<'a> Checker<'a> {
 
         let fields: Vec<(String, Field)> = names
             .iter()
-            .map(|name| (name.clone(), Field::of(self.solver.fresh())))
+            .map(|name| (name.text.clone(), Field::of(self.solver.fresh())))
             .collect();
         let rest = self.solver.fresh_row();
         let pattern = Ty::Record(Row {

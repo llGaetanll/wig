@@ -4,7 +4,6 @@ use std::collections::HashSet;
 use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
-use wig_ast::Parameter;
 use wig_ast::Type;
 
 pub fn order(definitions: &HashMap<String, Definition>) -> Vec<Vec<String>> {
@@ -74,12 +73,7 @@ fn uses<'a>(definition: &Definition, definitions: &'a HashMap<String, Definition
     let mut bound = HashSet::new();
 
     for parameter in &definition.parameters {
-        match parameter {
-            Parameter::Name(name) => {
-                bound.insert(name.clone());
-            }
-            Parameter::Fields(fields) => bound.extend(fields.iter().cloned()),
-        }
+        bound.extend(parameter.names().into_iter().map(|name| name.text.clone()));
     }
 
     let mut found = Vec::new();

@@ -371,7 +371,7 @@ fn bind(
 ) -> Result<(), Error> {
     let fields = match parameter {
         Parameter::Name(name) => {
-            out.push((name.clone(), value));
+            out.push((name.text.clone(), value));
 
             return Ok(());
         }
@@ -387,14 +387,14 @@ fn bind(
     };
 
     for field in fields {
-        let Some((_, value)) = given.iter().find(|(name, _)| name == field) else {
+        let Some((_, value)) = given.iter().find(|(name, _)| *name == field.text) else {
             return Err(Error::MissingArgument {
                 span,
-                field: field.clone(),
+                field: field.text.clone(),
             });
         };
 
-        out.push((field.clone(), value.clone()));
+        out.push((field.text.clone(), value.clone()));
     }
 
     Ok(())
