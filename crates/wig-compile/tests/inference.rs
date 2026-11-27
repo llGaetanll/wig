@@ -179,17 +179,10 @@ fn an_empty_list_takes_its_type_from_where_it_is_used() {
 }
 
 #[test]
-fn a_definition_given_too_many_arguments_is_refused() {
-    let found = refused("let half n = n / 2 let main = half 1 2");
+fn a_value_given_an_argument_is_refused() {
+    let found = refused("let half n = n / 2 let quarter = half 1 2");
 
-    assert!(matches!(found, Check::Arity { .. }));
-}
-
-#[test]
-fn a_definition_given_too_few_arguments_is_refused() {
-    let found = refused("let add a b = a + b let main = add 1");
-
-    assert!(matches!(found, Check::Arity { .. }));
+    assert_eq!(found.to_string(), "1:41: wanted a function, found Num");
 }
 
 #[test]

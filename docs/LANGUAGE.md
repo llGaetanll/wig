@@ -127,11 +127,30 @@ not an expression is a declaration, and the top level is a list of them —
 which is Haskell's answer too. A file is not an expression either: it is a
 module, and a module is a namespace rather than a value.
 
+A function given fewer arguments than it takes is a function waiting for the
+rest. `add 10` is `Num -> Num`, and can be named, passed on or given its last
+argument later:
+
+```wig
+let add a b = a + b
+let twice f x = f (f x)
+
+let main = box { id = "a", width = twice (add 3) 1, height = 1 } []
+```
+
+That is partial application, and it is how wig has functions that remember
+something without having lambdas. Every function is still a definition with a
+name; one waiting for arguments is that name and the arguments it has been
+given so far. An element waits the same way, so `box { .. }` alone is a
+function from children to a node. A function given more arguments than it
+takes passes the rest to what it returns, which is what lets
+`let adder n = add n` be called as `adder 2 3`.
+
 Present: records, field access, lists, arithmetic, booleans, comparisons,
-conditionals, application, defaults, type inference with row-polymorphic
-records, type variables in signatures, modules. Absent: local bindings, state,
-effects, pattern matching, an import statement, lambdas, tuples, partial
-application, optional fields, `Option`, named types, and any way to pipe.
+conditionals, application, partial application, defaults, type inference with
+row-polymorphic records, type variables in signatures, modules. Absent: local
+bindings, state, effects, pattern matching, an import statement, lambdas,
+tuples, optional fields, `Option`, named types, and any way to pipe.
 
 `tree-sitter-wig/install.sh` builds the parser and points neovim at it without
 writing anything into the neovim config.
@@ -197,10 +216,10 @@ the record it is handed becomes a node rather than a body to run.
 Every definition is checked before a program runs. What that catches: a
 body that is not what its signature promises, a field given that the type it
 is checked against does not declare, a missing field with no default,
-arithmetic on a colour, a function given too few or too many arguments, an
-attribute of the wrong type, a type name nothing defines, and a type that
-would have to contain itself. What it cannot: a definition in terms of itself and a division
-by zero, both of which wait for evaluation.
+arithmetic on a colour, a value given an argument as though it were a
+function, an attribute of the wrong type, a type name nothing defines, and a
+type that would have to contain itself. What it cannot: a definition in terms
+of itself and a division by zero, both of which wait for evaluation.
 
 Inference moves some errors from where a mistake is made to where it shows.
 `wide r = r.width` is accepted on its own, and a record with no `width`

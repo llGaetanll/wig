@@ -468,17 +468,6 @@ impl<'a> Checker<'a> {
         let function = spine(expr, &mut arguments);
         let mut rest = self.infer(function, locals)?;
 
-        if let Some(wanted) = self.parameters(function, locals)
-            && arguments.len() > wanted
-        {
-            return Err(Error::Arity {
-                span: expr.span,
-                name: name_of(function),
-                wanted,
-                found: arguments.len(),
-            });
-        }
-
         for argument in &arguments {
             let (from, to) = match self.solver.shallow(&rest) {
                 Ty::Function(from, to) => (*from, *to),
@@ -503,30 +492,7 @@ impl<'a> Checker<'a> {
             rest = to;
         }
 
-        if let Ty::Function(_, _) = self.solver.shallow(&rest) {
-            return Err(Error::Arity {
-                span: expr.span,
-                name: name_of(function),
-                wanted: arguments.len() + 1,
-                found: arguments.len(),
-            });
-        }
-
         Ok(rest)
-    }
-
-    fn parameters(&self, function: &Expr, locals: &Locals) -> Option<usize> {
-        let Kind::Name(name) = &function.kind else {
-            return None;
-        };
-
-        if locals.iter().any(|(bound, _)| bound == name) {
-            return None;
-        }
-
-        let definition = self.definitions.get(name)?;
-
-        (!definition.parameters.is_empty()).then_some(definition.parameters.len())
     }
 
     fn unify(&mut self, wanted: &Ty, found: &Ty, span: Span) -> Result<(), Error> {
@@ -630,12 +596,5 @@ fn spine<'a>(expr: &'a Expr, arguments: &mut Vec<&'a Expr>) -> &'a Expr {
             head
         }
         _ => expr,
-    }
-}
-
-fn name_of(expr: &Expr) -> String {
-    match &expr.kind {
-        Kind::Name(name) => name.clone(),
-        _ => "this".to_owned(),
     }
 }

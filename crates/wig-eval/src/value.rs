@@ -10,7 +10,7 @@ pub enum Value {
     Record(Vec<(String, Value)>),
     List(Vec<Value>),
     Element(Node),
-    Function(String),
+    Function { name: String, given: Vec<Value> },
 }
 
 impl Value {
@@ -23,7 +23,7 @@ impl Value {
             Self::Record(_) => "a record",
             Self::List(_) => "a list",
             Self::Element(_) => "a node",
-            Self::Function(_) => "a function",
+            Self::Function { .. } => "a function",
         }
     }
 }

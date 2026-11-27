@@ -252,7 +252,10 @@ impl Program {
         }
 
         if ELEMENTS.contains(&name) {
-            return Ok(Value::Function(name.to_owned()));
+            return Ok(Value::Function {
+                name: name.to_owned(),
+                given: Vec::new(),
+            });
         }
 
         let Some(definition) = self.definitions.get(name) else {
@@ -263,7 +266,10 @@ impl Program {
         };
 
         if !definition.parameters.is_empty() {
-            return Ok(Value::Function(name.to_owned()));
+            return Ok(Value::Function {
+                name: name.to_owned(),
+                given: Vec::new(),
+            });
         }
 
         if running.iter().any(|started| started == name) {
@@ -287,15 +293,63 @@ impl Program {
         locals: &mut Vec<(String, Value)>,
         running: &mut Vec<String>,
     ) -> Result<Value, Error> {
-        let Value::Function(name) = self.eval(function, locals, running)? else {
-            return Err(Error::NotCallable { span });
-        };
+        let head = self.eval(function, locals, running)?;
 
         let values = arguments
             .iter()
             .map(|argument| self.eval(argument, locals, running))
             .collect::<Result<Vec<Value>, Error>>()?;
 
+        self.apply(head, values, span, running)
+    }
+
+    fn apply(
+        &self,
+        head: Value,
+        values: Vec<Value>,
+        span: Span,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        let Value::Function { name, mut given } = head else {
+            return Err(Error::NotCallable { span });
+        };
+
+        given.extend(values);
+
+        let Some(arity) = self.arity(&name) else {
+            return Err(Error::Unknown { span, name });
+        };
+
+        if given.len() < arity {
+            return Ok(Value::Function { name, given });
+        }
+
+        let rest = given.split_off(arity);
+        let result = self.invoke(name, given, span, running)?;
+
+        match rest.is_empty() {
+            true => Ok(result),
+            false => self.apply(result, rest, span, running),
+        }
+    }
+
+    fn arity(&self, name: &str) -> Option<usize> {
+        if ELEMENTS.contains(&name) {
+            return signature(name).map(|of| of.arguments().len());
+        }
+
+        self.definitions
+            .get(name)
+            .map(|definition| definition.parameters.len())
+    }
+
+    fn invoke(
+        &self,
+        name: String,
+        values: Vec<Value>,
+        span: Span,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
         if let Some(found) = ELEMENTS.iter().find(|element| **element == name) {
             return self.element(found, values, span, running);
         }
@@ -303,15 +357,6 @@ impl Program {
         let Some(definition) = self.definitions.get(&name) else {
             return Err(Error::Unknown { span, name });
         };
-
-        if definition.parameters.len() != values.len() {
-            return Err(Error::Arity {
-                span,
-                name,
-                wanted: definition.parameters.len(),
-                found: values.len(),
-            });
-        }
 
         if running.contains(&name) {
             return Err(Error::Cycle { name });
@@ -387,12 +432,12 @@ impl Program {
             });
         };
 
-        if values.is_empty() || values.len() > 2 {
+        if values.is_empty() {
             return Err(Error::Arity {
                 span,
                 name: element.to_owned(),
                 wanted: 1,
-                found: values.len(),
+                found: 0,
             });
         }
 
@@ -463,7 +508,7 @@ fn bind(
 
 fn same(left: &Value, right: &Value) -> Option<bool> {
     match (left, right) {
-        (Value::Function(_), _) | (_, Value::Function(_)) => None,
+        (Value::Function { .. }, _) | (_, Value::Function { .. }) => None,
         (Value::Record(left), Value::Record(right)) => {
             if left.len() != right.len() {
                 return Some(false);

@@ -409,19 +409,18 @@ fn a_type_nothing_defines_is_refused() {
 }
 
 #[test]
-fn a_function_given_too_few_arguments_is_refused() {
-    assert!(matches!(
-        refuse(
-            r#"
-            add : Num -> Num -> Num
-            let add a b = a + b
+fn a_function_still_waiting_for_an_argument_is_not_a_number() {
+    let found = refuse(
+        r#"
+        add : Num -> Num -> Num
+        let add a b = a + b
 
-            main : Node
-            let main = box { id = "root", width = add 1, height = 1 } []
-            "#
-        ),
-        Error::Check(Check::Arity { .. })
-    ));
+        main : Node
+        let main = box { id = "root", width = add 1, height = 1 } []
+        "#,
+    );
+
+    assert_eq!(found.to_string(), "6:47: wanted Num, found Num -> Num");
 }
 
 #[test]
@@ -473,11 +472,10 @@ fn a_default_that_does_not_match_its_field_is_refused() {
 }
 
 #[test]
-fn a_box_without_children_is_refused() {
-    assert!(matches!(
-        refuse(r#"main : Node let main = box { id = "x", width = 1, height = 1 }"#),
-        Error::Check(Check::Arity { .. })
-    ));
+fn a_box_without_children_is_not_a_node() {
+    let found = refuse(r#"main : Node let main = box { id = "x", width = 1, height = 1 }"#);
+
+    assert_eq!(found.to_string(), "1:24: wanted Node, found [Node] -> Node");
 }
 
 #[test]
