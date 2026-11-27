@@ -108,7 +108,7 @@ would do if anything needed one yet. The first, nothing needs.
 `box` and `text` are the one place the checker has a rule of its own, because
 their attribute records vary from call to call and their defaults live in
 Rust. The attributes each element takes are declared in
-`crates/elements`, and a call's record is checked field by field
+`crates/wig-elements`, and a call's record is checked field by field
 against them. Writing those
 signatures in wig instead, with defaults, is what would retire the rule and
 make an element an ordinary function again.

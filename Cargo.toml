@@ -7,22 +7,22 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-wig-animate = { path = "crates/animate" }
-wig-ast = { path = "crates/ast" }
-wig-backend = { path = "crates/backend" }
-wig-check = { path = "crates/check" }
-wig-compare = { path = "crates/compare" }
-wig-compile = { path = "crates/compile" }
-wig-daemon = { path = "crates/daemon" }
-wig-elements = { path = "crates/elements" }
-wig-eval = { path = "crates/eval" }
-wig-fmt = { path = "crates/fmt" }
-wig-gtk = { path = "crates/gtk" }
-wig-ir = { path = "crates/ir" }
-wig-lex = { path = "crates/lex" }
-wig-parse = { path = "crates/parse" }
-wig-svg = { path = "crates/svg" }
-wig-tree = { path = "crates/tree" }
+wig-animate = { path = "crates/wig-animate" }
+wig-ast = { path = "crates/wig-ast" }
+wig-backend = { path = "crates/wig-backend" }
+wig-check = { path = "crates/wig-check" }
+wig-compare = { path = "crates/wig-compare" }
+wig-compile = { path = "crates/wig-compile" }
+wig-daemon = { path = "crates/wig-daemon" }
+wig-elements = { path = "crates/wig-elements" }
+wig-eval = { path = "crates/wig-eval" }
+wig-fmt = { path = "crates/wig-fmt" }
+wig-gtk = { path = "crates/wig-gtk" }
+wig-ir = { path = "crates/wig-ir" }
+wig-lex = { path = "crates/wig-lex" }
+wig-parse = { path = "crates/wig-parse" }
+wig-svg = { path = "crates/wig-svg" }
+wig-tree = { path = "crates/wig-tree" }
 async-channel = "2.5.0"
 clap = { version = "4.6.9", features = ["derive"] }
 gtk = "0.18"
