@@ -8,14 +8,14 @@ use wig_daemon::Response;
 use wig_ir::Ir;
 use wig_ir::Store;
 
-use crate::error::Error;
-use crate::manifest::Manifest;
-use crate::metadata::Metadata;
-use crate::project::ENTRY;
-use crate::project::MAIN;
-use crate::project::MANIFEST;
-use crate::project::Project;
-use crate::project::SOURCES;
+use wig_project::ENTRY;
+use wig_project::Error;
+use wig_project::MAIN;
+use wig_project::MANIFEST;
+use wig_project::Manifest;
+use wig_project::Metadata;
+use wig_project::Project;
+use wig_project::SOURCES;
 
 const HELLO: &str = r#"main : Node
 let main =

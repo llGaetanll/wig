@@ -58,6 +58,7 @@ ones before it:
 | `wig-compile` | the five of them in order, and the file each error is in |
 | `wig-ir` | a checked program as stored on disk, and the store it lives in |
 | `wig-fmt` | definitions back to text |
+| `wig-project` | a project on disk: its manifest, and its files as modules |
 | `wig-animate` | between two trees, over time |
 | `wig-backend` | the one trait a backend implements |
 | `wig-svg` | a tree to SVG |

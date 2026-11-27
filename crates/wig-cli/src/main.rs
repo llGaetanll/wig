@@ -1,11 +1,7 @@
 mod args;
 mod command;
 mod demo;
-mod error;
 mod format;
-mod manifest;
-mod metadata;
-mod project;
 mod widget;
 
 use std::path::Path;
@@ -22,9 +18,9 @@ use wig_svg::SvgBackend;
 use crate::args::Args;
 use crate::command::Command;
 use crate::demo::opening;
-use crate::error::Error;
-use crate::project::Project;
-use crate::project::read;
+use wig_project::Error;
+use wig_project::Project;
+use wig_project::read;
 
 const FRAMES: usize = 11;
 

@@ -21,6 +21,7 @@ wig-gtk = { path = "crates/wig-gtk" }
 wig-ir = { path = "crates/wig-ir" }
 wig-lex = { path = "crates/wig-lex" }
 wig-parse = { path = "crates/wig-parse" }
+wig-project = { path = "crates/wig-project" }
 wig-resolve = { path = "crates/wig-resolve" }
 wig-svg = { path = "crates/wig-svg" }
 wig-tree = { path = "crates/wig-tree" }

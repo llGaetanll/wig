@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
@@ -62,29 +63,46 @@ impl Project {
     }
 
     pub fn sources(&self) -> Result<Vec<Source>, Error> {
-        let main = self.main();
+        self.sources_with(&HashMap::new())
+    }
 
-        if !main.is_file() {
+    pub fn sources_with(&self, open: &HashMap<PathBuf, String>) -> Result<Vec<Source>, Error> {
+        let main = self.main();
+        let sources = self.root.join(SOURCES);
+
+        if !main.is_file() && !open.contains_key(&main) {
             return Err(Error::NoEntry { path: main });
         }
 
-        let mut sources = Vec::new();
+        let mut paths = self.files()?;
+        paths.extend(
+            open.keys()
+                .filter(|path| {
+                    path.starts_with(&sources) && path.extension() == Some(OsStr::new("wig"))
+                })
+                .cloned(),
+        );
+        paths.sort();
+        paths.dedup();
 
-        for path in self.files()? {
+        let mut out = Vec::with_capacity(paths.len());
+
+        for path in paths {
             let relative = path.strip_prefix(&self.root).unwrap_or(&path);
-            let module = module(path.strip_prefix(self.root.join(SOURCES)).unwrap_or(&path))
-                .ok_or_else(|| Error::BadModule {
+            let module = module(path.strip_prefix(&sources).unwrap_or(&path)).ok_or_else(|| {
+                Error::BadModule {
                     path: relative.to_owned(),
-                })?;
+                }
+            })?;
+            let text = match open.get(&path) {
+                Some(text) => text.clone(),
+                None => read(&path)?,
+            };
 
-            sources.push(Source::new(
-                &module,
-                &relative.display().to_string(),
-                &read(&path)?,
-            ));
+            out.push(Source::new(&module, &relative.display().to_string(), &text));
         }
 
-        Ok(sources)
+        Ok(out)
     }
 }
 

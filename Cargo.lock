@@ -1112,8 +1112,6 @@ dependencies = [
  "clap",
  "gtk",
  "gtk-layer-shell",
- "serde",
- "toml 1.2.3+spec-1.1.0",
  "tracing",
  "tracing-subscriber",
  "wig-animate",
@@ -1124,6 +1122,7 @@ dependencies = [
  "wig-fmt",
  "wig-gtk",
  "wig-ir",
+ "wig-project",
  "wig-resolve",
  "wig-svg",
  "wig-tree",
@@ -1231,6 +1230,17 @@ version = "0.1.0"
 dependencies = [
  "wig-ast",
  "wig-lex",
+]
+
+[[package]]
+name = "wig-project"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml 1.2.3+spec-1.1.0",
+ "wig-compile",
+ "wig-fmt",
+ "wig-resolve",
 ]
 
 [[package]]

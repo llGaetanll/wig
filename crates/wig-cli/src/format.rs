@@ -4,7 +4,7 @@ use tracing::error;
 use tracing::info;
 use tracing::warn;
 
-use crate::project::Project;
+use wig_project::Project;
 
 pub fn format(check: bool) {
     let project = match Project::find(Path::new(".")) {

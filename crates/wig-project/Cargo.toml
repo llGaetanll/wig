@@ -1,0 +1,11 @@
+[package]
+name = "wig-project"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-compile.workspace = true
+wig-fmt.workspace = true
+wig-resolve.workspace = true
+serde.workspace = true
+toml.workspace = true
