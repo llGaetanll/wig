@@ -205,6 +205,7 @@ impl Lexer {
         match word.as_str() {
             "let" => Token::Let,
             "in" => Token::In,
+            "pub" => Token::Pub,
             _ if word.starts_with(char::is_uppercase) => Token::TypeIdentifier(word),
             _ => Token::Identifier(word),
         }

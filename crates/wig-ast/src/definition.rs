@@ -8,6 +8,7 @@ use wig_lex::Span;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Definition {
     pub name: String,
+    pub public: bool,
     pub signature: Type,
     pub parameters: Vec<Parameter>,
     pub body: Expr,

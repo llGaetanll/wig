@@ -13,7 +13,7 @@ pub enum Error {
     Manifest { path: PathBuf, reason: String },
     BadName { name: String },
     NoEntry { path: PathBuf },
-    Invalid { path: PathBuf, reason: String },
+    BadModule { path: PathBuf },
     NoMain { path: PathBuf },
 }
 
@@ -30,7 +30,11 @@ impl Display for Error {
                 "{name:?} is not a project name: use letters, digits, - and _"
             ),
             Self::NoEntry { path } => write!(f, "{} does not exist", path.display()),
-            Self::Invalid { path, reason } => write!(f, "{}: {reason}", path.display()),
+            Self::BadModule { path } => write!(
+                f,
+                "{}: a module is named by its path, so each part must be a lowercase name",
+                path.display()
+            ),
             Self::NoMain { path } => write!(f, "{} does not define {ENTRY}", path.display()),
         }
     }

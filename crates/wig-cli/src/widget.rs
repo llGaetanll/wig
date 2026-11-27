@@ -8,6 +8,7 @@ use wig_daemon::Response;
 use wig_ir::Ir;
 use wig_ir::Store;
 
+use crate::error::Error;
 use crate::manifest::Manifest;
 use crate::metadata::Metadata;
 use crate::project::ENTRY;
@@ -66,15 +67,15 @@ pub fn build(path: &Path) {
         }
     };
 
-    let source = match project.source() {
-        Ok(source) => source,
+    let sources = match project.sources() {
+        Ok(sources) => sources,
         Err(err) => {
             error!(%err, "no wig source read");
             return;
         }
     };
 
-    let program = match wig_compile::compile(&source) {
+    let program = match wig_compile::compile(&sources) {
         Ok(program) => program,
         Err(err) => {
             error!(%err, "the source is not valid wig");
@@ -82,8 +83,8 @@ pub fn build(path: &Path) {
         }
     };
 
-    if let Err(err) = project.check_entry() {
-        error!(%err, "no entry point");
+    if program.signature(ENTRY).is_none() {
+        error!(err = %Error::NoMain { path: project.main() }, "no entry point");
         return;
     }
 

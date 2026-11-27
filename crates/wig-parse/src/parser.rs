@@ -24,25 +24,30 @@ impl Parser {
 
     pub fn definitions(&mut self) -> Result<Vec<Definition>, Error> {
         let mut out = Vec::new();
-        let mut declared: Option<(String, Type, Span)> = None;
+        let mut declared: Option<(String, bool, Type, Span)> = None;
 
         while self.peek().is_some() {
             let span = self.span();
+            let public = self.eat(&Token::Pub);
             self.expect(&Token::Let)?;
             let name = self.name()?;
 
             if self.eat(&Token::Colon) {
                 let signature = self.type_expression()?;
 
-                if let Some((earlier, _, span)) = declared {
+                if let Some((earlier, _, _, span)) = declared {
                     return Err(Error::NoEquation {
                         span,
                         name: earlier,
                     });
                 }
 
-                declared = Some((name, signature, span));
+                declared = Some((name, public, signature, span));
                 continue;
+            }
+
+            if public {
+                return Err(Error::PublicEquation { span, name });
             }
 
             let parameters = self.parameters()?;
@@ -50,16 +55,17 @@ impl Parser {
             let body = self.expression()?;
 
             match declared.take() {
-                Some((earlier, signature, declaration)) if earlier == name => {
+                Some((earlier, public, signature, declaration)) if earlier == name => {
                     out.push(Definition {
                         name,
+                        public,
                         signature,
                         parameters,
                         body,
                         span: declaration.to(self.ended()),
                     })
                 }
-                Some((earlier, _, span)) => {
+                Some((earlier, _, _, span)) => {
                     return Err(Error::NoEquation {
                         span,
                         name: earlier,
@@ -69,7 +75,7 @@ impl Parser {
             }
         }
 
-        if let Some((name, _, span)) = declared {
+        if let Some((name, _, _, span)) = declared {
             return Err(Error::NoEquation { span, name });
         }
 
@@ -292,7 +298,7 @@ impl Parser {
                     Token::Number(value) => Kind::Number(value),
                     Token::Text(value) => Kind::Text(value),
                     Token::Colour(value) => Kind::Colour(value),
-                    Token::Identifier(name) => Kind::Name(name),
+                    Token::Identifier(name) => Kind::Name(self.path(name)?),
                     found => {
                         return Err(Error::Unexpected {
                             span,
@@ -387,6 +393,17 @@ impl Parser {
         })
     }
 
+    fn path(&mut self, first: String) -> Result<String, Error> {
+        let mut path = first;
+
+        while self.eat(&Token::DoubleColon) {
+            path.push_str("::");
+            path.push_str(&self.name()?);
+        }
+
+        Ok(path)
+    }
+
     fn name(&mut self) -> Result<String, Error> {
         let span = self.span();
 
@@ -428,6 +445,7 @@ impl Parser {
                 Ok(spanned.token.clone())
             }
             None => Err(Error::UnexpectedEnd {
+                span: Span::at(self.ended().end),
                 wanted: wanted.to_owned(),
             }),
         }

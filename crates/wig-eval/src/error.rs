@@ -6,6 +6,10 @@ use wig_lex::Span;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
+    In {
+        name: String,
+        err: Box<Error>,
+    },
     Duplicate {
         span: Span,
         name: String,
@@ -53,9 +57,29 @@ pub enum Error {
     },
 }
 
+impl Error {
+    pub fn inner(&self) -> &Self {
+        match self {
+            Self::In { err, .. } => err.inner(),
+            found => found,
+        }
+    }
+
+    pub fn within(self, name: &str) -> Self {
+        match self {
+            Self::In { .. } => self,
+            found => Self::In {
+                name: name.to_owned(),
+                err: Box::new(found),
+            },
+        }
+    }
+}
+
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
+            Self::In { name, err } => write!(f, "in {name}, {err}"),
             Self::Duplicate { span, name } => write!(f, "{span}: {name} is defined twice"),
             Self::Unknown { span, name } => write!(f, "{span}: nothing is called {name}"),
             Self::NotCallable { span } => write!(f, "{span}: this is not a function"),

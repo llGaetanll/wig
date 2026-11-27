@@ -2,7 +2,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use wig_ast::Definition;
 
-pub const FORMAT: u32 = 1;
+pub const FORMAT: u32 = 2;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Ir {

@@ -20,6 +20,18 @@
 (application
   function: (identifier) @function.call)
 
+(path
+  module: (identifier) @module)
+
+(path
+  name: (identifier) @variable)
+
+(application
+  function: (path
+    name: (identifier) @function.call))
+
+(visibility) @keyword.modifier
+
 (field
   name: (identifier) @property)
 
@@ -45,6 +57,7 @@
   "="
   ":"
   "->"
+  "::"
   "."
   "+"
   "-"

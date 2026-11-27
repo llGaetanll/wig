@@ -2,6 +2,7 @@ use wig_ast::Type;
 use wig_check::Error as Check;
 use wig_compile::Error;
 use wig_compile::Program;
+use wig_compile::Source;
 use wig_compile::compile;
 use wig_eval::Error as Eval;
 use wig_parse::Error as Parse;
@@ -12,16 +13,23 @@ const MAIN: &str = include_str!("../../../components/src/main.wig");
 const CARD: &str = include_str!("../../../examples/card.wig");
 
 fn parse(source: &str) -> Program {
-    match compile(source) {
+    match compile(&[Source::root(source)]) {
         Ok(program) => program,
         Err(err) => panic!("{err}"),
     }
 }
 
 fn refuse(source: &str) -> Error {
-    match compile(source) {
+    match compile(&[Source::root(source)]) {
         Ok(_) => panic!("the source was accepted"),
-        Err(err) => err,
+        Err(err) => err.inner().clone(),
+    }
+}
+
+fn fail(program: &Program, entry: &str) -> Eval {
+    match program.node(entry) {
+        Ok(_) => panic!("the tree was built"),
+        Err(err) => err.inner().clone(),
     }
 }
 
@@ -204,10 +212,7 @@ fn a_division_by_zero_is_refused() {
     let program =
         parse(r#"let main : Node let main = box { id = "x", width = 10 / 0, height = 1 } []"#);
 
-    assert!(matches!(
-        program.node("main"),
-        Err(Eval::DivideByZero { .. })
-    ));
+    assert!(matches!(fail(&program, "main"), Eval::DivideByZero { .. }));
 }
 
 #[test]
@@ -367,16 +372,16 @@ fn children_given_to_text_are_refused() {
 #[test]
 fn a_definition_without_a_signature_is_refused() {
     assert!(matches!(
-        compile(r#"let main = box { id = "root" }"#),
-        Err(Error::Parse(Parse::NoSignature { .. }))
+        refuse(r#"let main = box { id = "root" }"#),
+        Error::Parse(Parse::NoSignature { .. })
     ));
 }
 
 #[test]
 fn a_signature_without_a_definition_is_refused() {
     assert!(matches!(
-        compile("let main : Node let other : Node let other = other"),
-        Err(Error::Parse(Parse::NoEquation { .. }))
+        refuse("let main : Node let other : Node let other = other"),
+        Error::Parse(Parse::NoEquation { .. })
     ));
 }
 
@@ -510,12 +515,13 @@ fn a_box_left_without_a_background_gets_one_that_cannot_be_seen() {
 fn a_definition_in_terms_of_itself_is_refused() {
     let program = parse("let main : Node let main = main");
 
-    assert!(matches!(program.node("main"), Err(Eval::Cycle { .. })));
+    assert!(matches!(fail(&program, "main"), Eval::Cycle { .. }));
 }
 
 #[test]
 fn the_component_library_builds_the_demo_screen() {
-    let program = parse(&format!("{UI}\n{MAIN}"));
+    let sources = [Source::root(MAIN), Source::new("ui", "src/ui.wig", UI)];
+    let program = compile(&sources).expect("the library compiles");
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.id, "card");

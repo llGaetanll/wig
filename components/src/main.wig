@@ -9,31 +9,35 @@ let main =
     let width = 320 in
     let step = 18 in
     let row = 156 in
-    panel { id = "card", width, height = 200 } [
-        swatch {
+    ui::panel { id = "card", width, height = 200 } [
+        ui::swatch {
             id = "swatch",
-            fill = theme.accent,
+            fill = ui::theme.accent,
             at = { x = margin, y = margin }
         },
-        label { id = "title", content = "wig", at = { x = margin, y = 104 } },
-        divider {
+        ui::label {
+            id = "title",
+            content = "wig",
+            at = { x = margin, y = 104 }
+        },
+        ui::divider {
             id = "rule",
             width = width - margin * 2,
             at = { x = margin, y = 134 }
         },
-        dot {
+        ui::dot {
             id = "first",
-            fill = theme.accent,
+            fill = ui::theme.accent,
             at = { x = margin, y = row }
         },
-        dot {
+        ui::dot {
             id = "second",
-            fill = theme.muted,
+            fill = ui::theme.muted,
             at = { x = margin + step, y = row }
         },
-        dot {
+        ui::dot {
             id = "third",
-            fill = theme.muted,
+            fill = ui::theme.muted,
             at = { x = margin + step * 2, y = row }
         }
     ]

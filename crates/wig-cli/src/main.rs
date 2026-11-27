@@ -14,7 +14,9 @@ use clap::Parser;
 use tracing::error;
 use tracing::info;
 use wig_backend::Backend;
+use wig_compile::Source;
 use wig_gtk::GtkBackend;
+use wig_resolve::ROOT;
 use wig_svg::SvgBackend;
 
 use crate::args::Args;
@@ -77,15 +79,15 @@ fn animate(dir: &Path) {
 }
 
 fn render(path: &Path, entry: &str, svg: Option<&Path>) {
-    let source = match sources(path) {
-        Ok(source) => source,
+    let sources = match sources(path) {
+        Ok(sources) => sources,
         Err(err) => {
             error!(%err, "no wig source read");
             return;
         }
     };
 
-    let program = match wig_compile::compile(&source) {
+    let program = match wig_compile::compile(&sources) {
         Ok(program) => program,
         Err(err) => {
             error!(%err, "the source is not valid wig");
@@ -113,10 +115,12 @@ fn render(path: &Path, entry: &str, svg: Option<&Path>) {
     }
 }
 
-fn sources(path: &Path) -> Result<String, Error> {
+fn sources(path: &Path) -> Result<Vec<Source>, Error> {
     if path.is_file() {
-        return read(path);
+        let text = read(path)?;
+
+        return Ok(vec![Source::new(ROOT, &path.display().to_string(), &text)]);
     }
 
-    Project::find(path)?.source()
+    Project::find(path)?.sources()
 }

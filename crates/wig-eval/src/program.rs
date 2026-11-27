@@ -60,11 +60,13 @@ impl Program {
             });
         };
 
-        let value = self.eval(
-            &definition.body,
-            &mut Vec::new(),
-            &mut vec![entry.to_owned()],
-        )?;
+        let value = self
+            .eval(
+                &definition.body,
+                &mut Vec::new(),
+                &mut vec![entry.to_owned()],
+            )
+            .map_err(|err| err.within(entry))?;
 
         match value {
             Value::Element(node) => Ok(node),
@@ -221,7 +223,7 @@ impl Program {
         let value = self.eval(&definition.body, &mut Vec::new(), running);
         running.pop();
 
-        value
+        value.map_err(|err| err.within(name))
     }
 
     fn call(
@@ -267,18 +269,20 @@ impl Program {
 
         for (at, (parameter, value)) in definition.parameters.iter().zip(values).enumerate() {
             let value = match declared.get(at) {
-                Some(of) => self.complete(value, of, running)?,
+                Some(of) => self
+                    .complete(value, of, running)
+                    .map_err(|err| err.within(&name))?,
                 None => value,
             };
 
             bind(parameter, value, span, &mut inner)?;
         }
 
-        running.push(name);
+        running.push(name.clone());
         let value = self.eval(&definition.body, &mut inner, running);
         running.pop();
 
-        value
+        value.map_err(|err| err.within(&name))
     }
 
     fn complete(

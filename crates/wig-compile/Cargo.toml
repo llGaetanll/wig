@@ -9,6 +9,7 @@ wig-check.workspace = true
 wig-eval.workspace = true
 wig-lex.workspace = true
 wig-parse.workspace = true
+wig-resolve.workspace = true
 wig-tree.workspace = true
 
 [dev-dependencies]
@@ -16,4 +17,5 @@ wig-ast.workspace = true
 wig-check.workspace = true
 wig-eval.workspace = true
 wig-parse.workspace = true
+wig-resolve.workspace = true
 wig-tree.workspace = true

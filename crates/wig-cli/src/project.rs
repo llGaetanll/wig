@@ -2,8 +2,8 @@ use std::ffi::OsStr;
 use std::path::Path;
 use std::path::PathBuf;
 
-use wig_lex::Lexer;
-use wig_parse::Parser;
+use wig_compile::Source;
+use wig_resolve::ROOT;
 
 use crate::error::Error;
 use crate::manifest::Manifest;
@@ -12,6 +12,8 @@ pub const MANIFEST: &str = "wig.toml";
 pub const SOURCES: &str = "src";
 pub const MAIN: &str = "main.wig";
 pub const ENTRY: &str = "main";
+
+const KEYWORDS: [&str; 3] = ["let", "in", "pub"];
 
 pub struct Project {
     pub root: PathBuf,
@@ -52,59 +54,37 @@ impl Project {
     }
 
     pub fn files(&self) -> Result<Vec<PathBuf>, Error> {
-        let directory = self.root.join(SOURCES);
-        let entries = std::fs::read_dir(&directory).map_err(|err| Error::Io {
-            path: directory.clone(),
-            err,
-        })?;
-
-        let mut paths: Vec<PathBuf> = entries
-            .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-            .filter(|path| path.extension() == Some(OsStr::new("wig")))
-            .collect();
+        let mut paths = Vec::new();
+        walk(&self.root.join(SOURCES), &mut paths)?;
         paths.sort();
 
         Ok(paths)
     }
 
-    pub fn source(&self) -> Result<String, Error> {
+    pub fn sources(&self) -> Result<Vec<Source>, Error> {
         let main = self.main();
 
         if !main.is_file() {
             return Err(Error::NoEntry { path: main });
         }
 
-        let mut source = String::new();
+        let mut sources = Vec::new();
 
         for path in self.files()? {
-            source.push_str(&read(&path)?);
-            source.push('\n');
+            let relative = path.strip_prefix(&self.root).unwrap_or(&path);
+            let module = module(path.strip_prefix(self.root.join(SOURCES)).unwrap_or(&path))
+                .ok_or_else(|| Error::BadModule {
+                    path: relative.to_owned(),
+                })?;
+
+            sources.push(Source::new(
+                &module,
+                &relative.display().to_string(),
+                &read(&path)?,
+            ));
         }
 
-        Ok(source)
-    }
-
-    pub fn check_entry(&self) -> Result<(), Error> {
-        let path = self.main();
-        let invalid = |reason: String| Error::Invalid {
-            path: path.clone(),
-            reason,
-        };
-
-        let tokens = Lexer::new(&read(&path)?)
-            .tokens()
-            .map_err(|err| invalid(err.to_string()))?;
-        let definitions = Parser::new(tokens)
-            .definitions()
-            .map_err(|err| invalid(err.to_string()))?;
-
-        match definitions
-            .iter()
-            .any(|definition| definition.name == ENTRY)
-        {
-            true => Ok(()),
-            false => Err(Error::NoMain { path }),
-        }
+        Ok(sources)
     }
 }
 
@@ -113,4 +93,48 @@ pub fn read(path: &Path) -> Result<String, Error> {
         path: path.to_owned(),
         err,
     })
+}
+
+fn walk(directory: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
+    let entries = std::fs::read_dir(directory).map_err(|err| Error::Io {
+        path: directory.to_owned(),
+        err,
+    })?;
+
+    for entry in entries.filter_map(Result::ok) {
+        let path = entry.path();
+
+        if path.is_dir() {
+            walk(&path, out)?;
+        } else if path.extension() == Some(OsStr::new("wig")) {
+            out.push(path);
+        }
+    }
+
+    Ok(())
+}
+
+fn module(relative: &Path) -> Option<String> {
+    if relative == Path::new(MAIN) {
+        return Some(ROOT.to_owned());
+    }
+
+    let stem = relative.with_extension("");
+    let segments: Vec<&str> = stem.iter().map(OsStr::to_str).collect::<Option<_>>()?;
+
+    segments
+        .iter()
+        .all(|segment| segment_valid(segment))
+        .then(|| segments.join("::"))
+}
+
+fn segment_valid(segment: &str) -> bool {
+    let mut characters = segment.chars();
+    let starts = characters
+        .next()
+        .is_some_and(|first| (first.is_alphabetic() && !first.is_uppercase()) || first == '_');
+
+    starts
+        && characters.all(|found| found.is_alphanumeric() || found == '_')
+        && !KEYWORDS.contains(&segment)
 }

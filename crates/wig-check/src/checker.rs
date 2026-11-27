@@ -33,7 +33,7 @@ impl<'a> Checker<'a> {
         Ok(())
     }
 
-    fn definition(&self, definition: &Definition) -> Result<(), Error> {
+    pub fn definition(&self, definition: &Definition) -> Result<(), Error> {
         self.known(&definition.signature, definition.span)?;
 
         let mut locals = Vec::new();

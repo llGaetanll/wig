@@ -4,6 +4,7 @@ use wig_tree::Color;
 pub enum Token {
     Let,
     In,
+    Pub,
     Comment(String),
     BlockComment(String),
     Identifier(String),
@@ -34,6 +35,7 @@ impl std::fmt::Display for Token {
         match self {
             Self::Let => write!(f, "let"),
             Self::In => write!(f, "in"),
+            Self::Pub => write!(f, "pub"),
             Self::Comment(text) => write!(f, "--{text}"),
             Self::BlockComment(text) => write!(f, "--[[{text}]]--"),
             Self::Identifier(name) => write!(f, "{name}"),

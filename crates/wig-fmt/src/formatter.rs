@@ -93,8 +93,9 @@ impl Formatter {
     }
 
     fn definition(&self, definition: &Definition) -> Vec<String> {
+        let public = if definition.public { "pub " } else { "" };
         let mut out = vec![format!(
-            "let {} : {}",
+            "{public}let {} : {}",
             definition.name, definition.signature
         )];
 
@@ -283,6 +284,7 @@ fn breaks(expr: &Expr) -> bool {
 mod tests {
     use crate::formatter::Formatter;
     use crate::settings::Settings;
+    use wig_compile::Source;
     use wig_compile::compile;
 
     const UI: &str = include_str!("../../../components/src/ui.wig");
@@ -316,14 +318,24 @@ mod tests {
 
     #[test]
     fn formatting_does_not_change_the_tree() {
-        let source = format!("{UI}\n{MAIN}");
-        let before = compile(&source).expect("it compiles");
-        let after = compile(&format(&source)).expect("it compiles");
+        let library = |main: &str, ui: &str| {
+            compile(&[Source::root(main), Source::new("ui", "src/ui.wig", ui)])
+                .expect("it compiles")
+        };
+        let before = library(MAIN, UI);
+        let after = library(&format(MAIN), &format(UI));
 
         assert_eq!(
             before.node("main").expect("the tree builds"),
             after.node("main").expect("the tree builds")
         );
+    }
+
+    #[test]
+    fn pub_and_a_path_are_written_as_they_are_read() {
+        let source = "pub let card : Node\nlet card = ui::panel { id = \"card\" } []\n";
+
+        assert_eq!(format(source), source);
     }
 
     #[test]

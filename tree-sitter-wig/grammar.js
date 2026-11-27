@@ -15,7 +15,15 @@ module.exports = grammar({
     _declaration: ($) => choice($.signature, $.equation),
 
     signature: ($) =>
-      seq("let", field("name", $.identifier), ":", field("type", $._type)),
+      seq(
+        optional($.visibility),
+        "let",
+        field("name", $.identifier),
+        ":",
+        field("type", $._type),
+      ),
+
+    visibility: ($) => "pub",
 
     equation: ($) =>
       seq(
@@ -84,6 +92,7 @@ module.exports = grammar({
     _atom: ($) =>
       choice(
         $.field_access,
+        $.path,
         $.identifier,
         $.number,
         $.string,
@@ -95,6 +104,14 @@ module.exports = grammar({
 
     field_access: ($) =>
       prec.left(seq(field("record", $._atom), ".", field("name", $.identifier))),
+
+    path: ($) =>
+      seq(
+        field("module", $.identifier),
+        repeat(seq("::", field("module", $.identifier))),
+        "::",
+        field("name", $.identifier),
+      ),
 
     record: ($) => seq("{", optional(comma($.field)), "}"),
 

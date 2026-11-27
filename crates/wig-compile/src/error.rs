@@ -4,19 +4,37 @@ use std::fmt::Result;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
-    NoSource { path: String },
+    In { path: String, err: Box<Error> },
     Lex(wig_lex::Error),
     Parse(wig_parse::Error),
+    Resolve(wig_resolve::Error),
     Check(wig_check::Error),
     Eval(wig_eval::Error),
+}
+
+impl Error {
+    pub fn within(self, path: &str) -> Self {
+        Self::In {
+            path: path.to_owned(),
+            err: Box::new(self),
+        }
+    }
+
+    pub fn inner(&self) -> &Self {
+        match self {
+            Self::In { err, .. } => err.inner(),
+            found => found,
+        }
+    }
 }
 
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
-            Self::NoSource { path } => write!(f, "no wig source at {path}"),
+            Self::In { path, err } => write!(f, "{path}:{err}"),
             Self::Lex(err) => write!(f, "{err}"),
             Self::Parse(err) => write!(f, "{err}"),
+            Self::Resolve(err) => write!(f, "{err}"),
             Self::Check(err) => write!(f, "{err}"),
             Self::Eval(err) => write!(f, "{err}"),
         }
@@ -32,6 +50,12 @@ impl From<wig_lex::Error> for Error {
 impl From<wig_parse::Error> for Error {
     fn from(err: wig_parse::Error) -> Self {
         Self::Parse(err)
+    }
+}
+
+impl From<wig_resolve::Error> for Error {
+    fn from(err: wig_resolve::Error) -> Self {
+        Self::Resolve(err)
     }
 }
 

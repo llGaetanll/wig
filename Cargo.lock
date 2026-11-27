@@ -1124,8 +1124,7 @@ dependencies = [
  "wig-fmt",
  "wig-gtk",
  "wig-ir",
- "wig-lex",
- "wig-parse",
+ "wig-resolve",
  "wig-svg",
  "wig-tree",
 ]
@@ -1149,6 +1148,7 @@ dependencies = [
  "wig-eval",
  "wig-lex",
  "wig-parse",
+ "wig-resolve",
  "wig-tree",
 ]
 
@@ -1230,6 +1230,15 @@ name = "wig-parse"
 version = "0.1.0"
 dependencies = [
  "wig-ast",
+ "wig-lex",
+]
+
+[[package]]
+name = "wig-resolve"
+version = "0.1.0"
+dependencies = [
+ "wig-ast",
+ "wig-elements",
  "wig-lex",
 ]
 

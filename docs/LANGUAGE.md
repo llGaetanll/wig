@@ -140,28 +140,73 @@ Everything inside a definition is an expression. There are no statements, no
 blocks and no sequencing: a body is one expression, `let .. in` is an
 expression, and a record, a list and an application are expressions wherever
 they appear. The only thing that is not an expression is a declaration, and
-the top level is a list of them — which is Haskell's answer too. Closing that
-last gap would mean a file being an expression itself: a record of
-definitions, with `let` as the way a field is written. That is the same
-change as imports, since a module worth importing is then a record worth
-reaching into, and it is the reason to decide the two together rather than
-one before the other.
+the top level is a list of them — which is Haskell's answer too. A file is
+not an expression either: it is a module, and a module is a namespace rather
+than a value.
 
 Present: records, field access, lists, arithmetic, application, `let .. in`,
-defaults, a type checker. Absent: state, effects, pattern matching,
-conditionals, imports, lambdas, tuples, partial application, type variables,
-optional fields, `Option`, named types, and any way to pipe.
+defaults, a type checker, modules. Absent: state, effects, pattern matching,
+conditionals, an import statement, lambdas, tuples, partial application, type
+variables, optional fields, `Option`, named types, and any way to pipe.
 
 `tree-sitter-wig/install.sh` builds the parser and points neovim at it without
 writing anything into the neovim config.
+
+## Modules
+
+Every file in a project's `src/` is a module, named by its path:
+`src/ui.wig` is `ui`, and `src/widgets/chip.wig` is `widgets::chip`. A
+directory is only part of a name; it is not a module of its own. A
+definition in another module is reached through its path:
+
+```wig
+let main : Node
+let main = ui::panel { id = "card", width = 320, height = 200 } []
+```
+
+There is no import statement. A path is the whole of how one module uses
+another, so every use of another module says where it comes from, at the
+place it is used.
+
+A module is a namespace and nothing else. It is not a record: `ui` alone is
+not a value, and cannot be passed, bound or reached into with `.`. That is
+why the path has a separator of its own. `.` reaches into a value and `::`
+into a namespace, so `ui::theme.paper` is the field `paper` of the value
+`ui::theme`. Keeping modules out of the values also keeps them out of the
+checker, and leaves a module free to hold what a record cannot, like the
+types it will one day name.
+
+A definition is private to its module unless its signature says `pub`:
+
+```wig
+pub let panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
+let panel { id, width, height } cs = box { id, width, height } cs
+```
+
+`pub` goes on the signature and only there. The signature is the part of a
+definition another module is shown, and saying it on both lines would be
+saying it twice. A default in a signature belongs to the module that wrote it,
+so a `pub` component can default a field to something private beside it.
+
+`src/main.wig` is the root. Its definitions have no path, `main` among them,
+and nothing can use them: there is no `main::` and nothing in it may be `pub`.
+
+Modules may not use each other in a circle. Mandatory signatures would make a
+circle cheap to allow, since checking a use of `ui::panel` needs only its
+signature and no module has to be checked before another. It is refused
+anyway, because it is the direction that can be relaxed: allowing circles
+later breaks no program, while forbidding them later would break every
+program that came to rely on one. Definitions within one module may still use
+each other in any order.
+
+`box` and `text` are visible from every module without a path, and nothing
+may define them again.
 
 ## What writing components asked for
 
 `components/` is the library, written in wig. It is thin, and each thing it
 cannot do is a language feature:
 
-- **Imports.** A file cannot use another file's definitions, which is why every
-  file in a project's `src/` is concatenated. This is the one that hurts now.
 - **Type aliases.** `{ x : Num, y : Num }` is written out at every
   signature that takes a position.
 - **Layout.** Every child is placed by hand, so components take an `at` that a

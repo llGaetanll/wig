@@ -36,8 +36,9 @@ width = 79
 
 The name is what the widget is stored and loaded as, so it is letters,
 digits, `-` and `_`. `[format]` may be left out for the defaults. Every
-`.wig` file in `src/` is compiled together until there are modules, but
-`main` must be defined in `main.wig`.
+other `.wig` file in `src/` is a module named by its path, so
+`src/widgets/chip.wig` is `widgets::chip`; `docs/LANGUAGE.md` says how they
+use each other.
 
 ## The crates
 
@@ -50,10 +51,11 @@ ones before it:
 | `wig-lex` | source to tokens, with places, spans, and comments kept |
 | `wig-ast` | the tree a program parses to, and its one-line spelling |
 | `wig-parse` | tokens to definitions |
+| `wig-resolve` | a name to the module that defines it, and whether it may be used there |
 | `wig-elements` | what `box` and `text` take, as ordinary signatures |
 | `wig-check` | every definition against the type it declares |
 | `wig-eval` | definitions to a `Node` |
-| `wig-compile` | the four of them in order, and the errors they raise |
+| `wig-compile` | the five of them in order, and the file each error is in |
 | `wig-ir` | a checked program as stored on disk, and the store it lives in |
 | `wig-fmt` | definitions back to text |
 | `wig-animate` | between two trees, over time |
