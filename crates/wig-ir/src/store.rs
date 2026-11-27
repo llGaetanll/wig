@@ -2,7 +2,6 @@ use std::ffi::OsStr;
 use std::path::PathBuf;
 
 use crate::error::Error;
-use crate::ir::FORMAT;
 use crate::ir::Ir;
 
 const EXTENSION: &str = "wigc";
@@ -62,16 +61,7 @@ impl Store {
             Err(err) => return Err(Error::Io { path, err }),
         };
 
-        let ir: Ir = serde_json::from_str(&text).map_err(|err| Error::Malformed { path, err })?;
-
-        if ir.format != FORMAT {
-            return Err(Error::Format {
-                name: name.to_owned(),
-                found: ir.format,
-            });
-        }
-
-        Ok(ir)
+        serde_json::from_str(&text).map_err(|err| Error::Malformed { path, err })
     }
 
     pub fn names(&self) -> Result<Vec<String>, Error> {

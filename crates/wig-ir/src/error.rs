@@ -14,10 +14,6 @@ pub enum Error {
         path: PathBuf,
         err: serde_json::Error,
     },
-    Format {
-        name: String,
-        found: u32,
-    },
 }
 
 impl std::fmt::Display for Error {
@@ -26,12 +22,9 @@ impl std::fmt::Display for Error {
             Self::NoHome => write!(f, "neither XDG_DATA_HOME nor HOME is set"),
             Self::Missing { name } => write!(f, "no widget named {name} has been built"),
             Self::Io { path, err } => write!(f, "{}: {err}", path.display()),
-            Self::Malformed { path, err } => write!(f, "{}: {err}", path.display()),
-            Self::Format { name, found } => write!(
-                f,
-                "{name} was built as format {found}, this wig reads {}; rebuild it",
-                crate::ir::FORMAT
-            ),
+            Self::Malformed { path, err } => {
+                write!(f, "{}: {err}; rebuild it", path.display())
+            }
         }
     }
 }
