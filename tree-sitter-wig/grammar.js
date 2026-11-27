@@ -38,6 +38,7 @@ module.exports = grammar({
     _type: ($) =>
       choice(
         $.type_identifier,
+        $.type_variable,
         $.function_type,
         $.list_type,
         $.record_type,
@@ -48,7 +49,15 @@ module.exports = grammar({
 
     list_type: ($) => seq("[", $._type, "]"),
 
-    record_type: ($) => seq("{", optional(comma($.type_field)), "}"),
+    record_type: ($) =>
+      seq(
+        "{",
+        optional(comma($.type_field)),
+        optional(seq("|", field("rest", $.type_variable))),
+        "}",
+      ),
+
+    type_variable: ($) => $.identifier,
 
     parenthesized_type: ($) => seq("(", $._type, ")"),
 

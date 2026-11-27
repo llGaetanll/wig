@@ -356,11 +356,10 @@ fn children_given_to_text_are_refused() {
 }
 
 #[test]
-fn a_definition_without_a_signature_is_refused() {
-    assert!(matches!(
-        refuse(r#"let main = box { id = "root" }"#),
-        Error::Parse(Parse::NoSignature { .. })
-    ));
+fn a_definition_without_a_signature_has_its_type_inferred() {
+    let program = parse(r#"let main = box { id = "root", width = 1, height = 1 } []"#);
+
+    assert_eq!(program.node("main").expect("the tree builds").id, "root");
 }
 
 #[test]
@@ -442,10 +441,10 @@ fn more_parameters_than_the_signature_allows_is_refused() {
 }
 
 #[test]
-fn an_empty_list_with_nothing_to_tell_its_type_is_refused() {
+fn an_empty_list_where_a_number_belongs_is_refused() {
     assert!(matches!(
         refuse(r#"main : Node let main = box { id = "x", width = [], height = 1 } []"#),
-        Error::Check(Check::EmptyList { .. })
+        Error::Check(Check::Mismatch { .. })
     ));
 }
 

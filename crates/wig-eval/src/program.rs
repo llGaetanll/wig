@@ -43,7 +43,7 @@ impl Program {
     pub fn signature(&self, name: &str) -> Option<&Type> {
         self.definitions
             .get(name)
-            .map(|definition| &definition.signature)
+            .and_then(|definition| definition.signature.as_ref())
     }
 
     pub fn names(&self) -> Vec<&str> {
@@ -257,7 +257,11 @@ impl Program {
         }
 
         let mut inner = Vec::new();
-        let declared = definition.signature.arguments();
+        let declared = definition
+            .signature
+            .as_ref()
+            .map(Type::arguments)
+            .unwrap_or_default();
 
         for (at, (parameter, value)) in definition.parameters.iter().zip(values).enumerate() {
             let value = match declared.get(at) {
@@ -283,7 +287,7 @@ impl Program {
         declared: &Type,
         running: &mut Vec<String>,
     ) -> Result<Value, Error> {
-        let Type::Record(fields) = declared else {
+        let Type::Record(fields, _) = declared else {
             return Ok(value);
         };
 

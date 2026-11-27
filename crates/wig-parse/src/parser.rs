@@ -62,16 +62,9 @@ impl Parser {
             self.expect(&Token::Equals)?;
             let body = self.expression()?;
 
-            match declared.take() {
+            let (signature, start) = match declared.take() {
                 Some((earlier, signature, declaration)) if earlier == name => {
-                    out.push(Definition {
-                        name,
-                        public,
-                        signature,
-                        parameters,
-                        body,
-                        span: declaration.to(self.ended()),
-                    })
+                    (Some(signature), declaration)
                 }
                 Some((earlier, _, span)) => {
                     return Err(Error::NoEquation {
@@ -79,8 +72,17 @@ impl Parser {
                         name: earlier,
                     });
                 }
-                None => return Err(Error::NoSignature { span, name }),
-            }
+                None => (None, span),
+            };
+
+            out.push(Definition {
+                name,
+                public,
+                signature,
+                parameters,
+                body,
+                span: start.to(self.ended()),
+            });
         }
 
         if let Some((name, _, span)) = declared {
@@ -123,6 +125,7 @@ impl Parser {
             Some(Token::OpenBrace) => self.record_type(),
             _ => match self.take("a type")? {
                 Token::TypeIdentifier(name) => Ok(Type::Name(name)),
+                Token::Identifier(name) => Ok(Type::Var(name)),
                 found => Err(Error::Unexpected {
                     span,
                     wanted: "a type".into(),
@@ -137,6 +140,13 @@ impl Parser {
         let mut fields = Vec::new();
 
         while !self.eat(&Token::CloseBrace) {
+            if self.eat(&Token::Pipe) {
+                let rest = self.name()?;
+                self.expect(&Token::CloseBrace)?;
+
+                return Ok(Type::Record(fields, Some(rest)));
+            }
+
             let name = self.name()?;
             self.expect(&Token::Colon)?;
             let of = self.type_expression()?;
@@ -150,12 +160,19 @@ impl Parser {
             fields.push(TypeField { name, of, default });
 
             if !self.eat(&Token::Comma) {
+                if self.eat(&Token::Pipe) {
+                    let rest = self.name()?;
+                    self.expect(&Token::CloseBrace)?;
+
+                    return Ok(Type::Record(fields, Some(rest)));
+                }
+
                 self.expect(&Token::CloseBrace)?;
                 break;
             }
         }
 
-        Ok(Type::Record(fields))
+        Ok(Type::Record(fields, None))
     }
 
     fn parameters(&mut self) -> Result<Vec<Parameter>, Error> {

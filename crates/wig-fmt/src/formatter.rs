@@ -93,7 +93,11 @@ impl Formatter {
     }
 
     fn definition(&self, definition: &Definition) -> Vec<String> {
-        let mut out = vec![format!("{} : {}", definition.name, definition.signature)];
+        let mut out: Vec<String> = definition
+            .signature
+            .iter()
+            .map(|signature| format!("{} : {signature}", definition.name))
+            .collect();
 
         let public = if definition.public { "pub " } else { "" };
         let mut opening = format!("{public}let {}", definition.name);
@@ -316,6 +320,13 @@ mod tests {
     #[test]
     fn pub_and_a_path_are_written_as_they_are_read() {
         let source = "card : Node\nlet card = ui::panel { id = \"card\" } []\n";
+
+        assert_eq!(format(source), source);
+    }
+
+    #[test]
+    fn a_type_variable_and_an_open_record_are_written_as_they_are_read() {
+        let source = "wide : { width : a | r } -> a\nlet wide r = r.width\n\nlet same x = x\n";
 
         assert_eq!(format(source), source);
     }

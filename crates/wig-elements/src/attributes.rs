@@ -28,7 +28,10 @@ pub fn signature(element: &str) -> Option<Type> {
         false => result,
     };
 
-    Some(Type::Function(Box::new(Type::Record(fields)), Box::new(of)))
+    Some(Type::Function(
+        Box::new(Type::Record(fields, None)),
+        Box::new(of),
+    ))
 }
 
 pub fn attributes(element: &str) -> Option<Vec<Attribute>> {
@@ -71,7 +74,7 @@ pub fn named(name: &str) -> Type {
 }
 
 fn position() -> Type {
-    Type::Record(vec![coordinate("x"), coordinate("y")])
+    Type::Record(vec![coordinate("x"), coordinate("y")], None)
 }
 
 fn coordinate(name: &str) -> TypeField {

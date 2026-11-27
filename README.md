@@ -53,7 +53,7 @@ ones before it:
 | `wig-parse` | tokens to definitions |
 | `wig-resolve` | a name to the module that defines it, and whether it may be used there |
 | `wig-elements` | what `box` and `text` take, as ordinary signatures |
-| `wig-check` | every definition against the type it declares |
+| `wig-check` | the type of every definition, inferred, and checked against any signature |
 | `wig-eval` | definitions to a `Node` |
 | `wig-compile` | the five of them in order, and the file each error is in |
 | `wig-ir` | a checked program as stored on disk, and the store it lives in |

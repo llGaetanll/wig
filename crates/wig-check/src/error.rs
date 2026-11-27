@@ -19,9 +19,6 @@ pub enum Error {
         span: Span,
         name: String,
     },
-    EmptyList {
-        span: Span,
-    },
     ExtraField {
         span: Span,
         field: String,
@@ -30,21 +27,14 @@ pub enum Error {
         span: Span,
         field: String,
     },
-    UnknownField {
-        span: Span,
-        element: &'static str,
-        field: String,
-    },
-    MissingField {
-        span: Span,
-        element: &'static str,
-        field: &'static str,
-    },
     Arity {
         span: Span,
         name: String,
         wanted: usize,
         found: usize,
+    },
+    Recursive {
+        span: Span,
     },
 }
 
@@ -58,34 +48,21 @@ impl Display for Error {
             } => write!(f, "{span}: wanted {wanted}, found {found}"),
             Self::UnknownType { span, name } => write!(f, "{span}: no type is called {name}"),
             Self::Unknown { span, name } => write!(f, "{span}: nothing is called {name}"),
-            Self::EmptyList { span } => {
-                write!(
-                    f,
-                    "{span}: what this empty list holds cannot be told from here"
-                )
-            }
             Self::ExtraField { span, field } => {
                 write!(f, "{span}: nothing here declares a field {field}")
             }
             Self::MissingArgument { span, field } => {
                 write!(f, "{span}: the record given here has no {field}")
             }
-            Self::UnknownField {
-                span,
-                element,
-                field,
-            } => write!(f, "{span}: {element} has no field {field}"),
-            Self::MissingField {
-                span,
-                element,
-                field,
-            } => write!(f, "{span}: {element} needs a {field}"),
             Self::Arity {
                 span,
                 name,
                 wanted,
                 found,
             } => write!(f, "{span}: {name} takes {wanted} arguments, given {found}"),
+            Self::Recursive { span } => {
+                write!(f, "{span}: this would need a type that contains itself")
+            }
         }
     }
 }

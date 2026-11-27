@@ -15,10 +15,6 @@ pub enum Error {
         span: Span,
         wanted: String,
     },
-    NoSignature {
-        span: Span,
-        name: String,
-    },
     NoEquation {
         span: Span,
         name: String,
@@ -43,9 +39,6 @@ impl Display for Error {
             } => write!(f, "{span}: wanted {wanted}, found {found}"),
             Self::UnexpectedEnd { span, wanted } => {
                 write!(f, "{span}: the file ends while wanting {wanted}")
-            }
-            Self::NoSignature { span, name } => {
-                write!(f, "{span}: {name} is defined without a type signature")
             }
             Self::NoEquation { span, name } => {
                 write!(f, "{span}: {name} has a type signature but no definition")

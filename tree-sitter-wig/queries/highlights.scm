@@ -2,6 +2,8 @@
 
 (type_identifier) @type
 
+(type_variable) @type.parameter
+
 (signature
   name: (identifier) @function)
 
@@ -57,6 +59,7 @@
   ":"
   "->"
   "::"
+  "|"
   "."
   "+"
   "-"

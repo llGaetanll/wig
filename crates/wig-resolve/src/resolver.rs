@@ -77,7 +77,10 @@ impl Resolver {
     }
 
     fn definition(&self, definition: &Definition, scope: &mut Scope) -> Result<Definition, Error> {
-        let signature = self.signature(&definition.signature, scope)?;
+        let signature = match &definition.signature {
+            Some(signature) => Some(self.signature(signature, scope)?),
+            None => None,
+        };
 
         for parameter in &definition.parameters {
             match parameter {
@@ -99,13 +102,13 @@ impl Resolver {
 
     fn signature(&self, of: &Type, scope: &mut Scope) -> Result<Type, Error> {
         Ok(match of {
-            Type::Name(name) => Type::Name(name.clone()),
+            Type::Name(_) | Type::Var(_) => of.clone(),
             Type::List(of) => Type::List(Box::new(self.signature(of, scope)?)),
             Type::Function(from, to) => Type::Function(
                 Box::new(self.signature(from, scope)?),
                 Box::new(self.signature(to, scope)?),
             ),
-            Type::Record(fields) => {
+            Type::Record(fields, rest) => {
                 let mut out = Vec::with_capacity(fields.len());
 
                 for field in fields {
@@ -122,7 +125,7 @@ impl Resolver {
                     out.push(field);
                 }
 
-                Type::Record(out)
+                Type::Record(out, rest.clone())
             }
         })
     }

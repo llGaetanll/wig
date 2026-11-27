@@ -63,6 +63,7 @@ impl Lexer {
         match found {
             '=' => Ok(self.single(Token::Equals)),
             ',' => Ok(self.single(Token::Comma)),
+            '|' => Ok(self.single(Token::Pipe)),
             '.' => Ok(self.single(Token::Dot)),
             '+' => Ok(self.single(Token::Plus)),
             '*' => Ok(self.single(Token::Star)),

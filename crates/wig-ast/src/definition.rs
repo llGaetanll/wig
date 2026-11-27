@@ -9,7 +9,7 @@ use wig_lex::Span;
 pub struct Definition {
     pub name: String,
     pub public: bool,
-    pub signature: Type,
+    pub signature: Option<Type>,
     pub parameters: Vec<Parameter>,
     pub body: Expr,
     pub span: Span,

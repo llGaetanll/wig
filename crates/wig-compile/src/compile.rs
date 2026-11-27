@@ -42,13 +42,10 @@ pub fn compile(sources: &[Source]) -> Result<Program, Error> {
     }
 
     let program = Program::new(definitions)?;
-    let checker = Checker::new(program.definitions());
 
-    for (name, path) in paths {
-        checker
-            .definition(&program.definitions()[&name])
-            .map_err(|err| Error::from(err).within(path))?;
-    }
+    Checker::new(program.definitions())
+        .check()
+        .map_err(|(name, err)| Error::from(err).within(paths[name.as_str()]))?;
 
     Ok(program)
 }

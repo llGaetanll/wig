@@ -178,7 +178,7 @@ mod tests {
             Type::Name(name) if name == "Num" => Value::Number(1.0),
             Type::Name(name) if name == "Str" => Value::Text("x".to_owned()),
             Type::Name(name) if name == "Color" => Value::Colour(Color::rgb(1, 2, 3)),
-            Type::Record(fields) => Value::Record(
+            Type::Record(fields, _) => Value::Record(
                 fields
                     .iter()
                     .map(|field| (field.name.clone(), sample(&field.of)))

@@ -83,7 +83,7 @@ pub fn build(path: &Path) {
         }
     };
 
-    if program.signature(ENTRY).is_none() {
+    if !program.definitions().contains_key(ENTRY) {
         error!(err = %Error::NoMain { path: project.main() }, "no entry point");
         return;
     }

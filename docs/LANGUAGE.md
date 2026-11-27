@@ -23,8 +23,8 @@ backtracking. That is also why an expression that is one day annotated will
 have to be in parentheses, `(e : T)`.
 
 `let` sits on the equation rather than the signature because the equation is
-the half a definition cannot do without. If signatures ever become optional,
-an equation with none above it still has to say where it starts.
+the half a definition cannot do without. Signatures are optional, and an
+equation with none above it still has to say where it starts.
 
 ```wig
 panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
@@ -93,31 +93,72 @@ lines as you like. Tao's `#` was given up so that `#c84b31` can be a colour: a
 UI language writes far more colours than comments.
 
 There are no local bindings. A name inside a body is a parameter or a
-definition, and both have a type that was written down, so the checker never
-has to work out what a name holds. A value worth naming is a definition of its
-own, private to its module unless it says `pub`. `let .. in` was in the
-language and came out: it was the one name without a declared type, and the
-one place `let` meant two things. Putting it back would break no program.
+definition. A value worth naming is a definition of its own, private to its
+module unless it says `pub`. `let .. in` was in the language and came out: it
+was the one place `let` meant two things, and a binding inside a body is a
+second place types would be generalised. Putting it back would break no
+program.
 
-Every definition carries a signature, and one without it is an error naming
-it. That is not politeness: with a declared type for everything at the top
-level, a checker can check a body against a known type instead of inferring
-one, which is what keeps records out of row polymorphism and the language out
-of type classes. A signature must sit directly above its equation.
+Everything inside a definition is an expression. There are no statements, no
+blocks and no sequencing: a body is one expression, and a record, a list and
+an application are expressions wherever they appear. The only thing that is
+not an expression is a declaration, and the top level is a list of them —
+which is Haskell's answer too. A file is not an expression either: it is a
+module, and a module is a namespace rather than a value.
 
-A record type is exact. It lists the fields a value of it has, all of them,
-and no field may be absent. A field may have a default, written in the type
-where the field is declared:
+Present: records, field access, lists, arithmetic, application, defaults,
+type inference with row-polymorphic records, type variables in signatures,
+modules. Absent: local bindings, state, effects, pattern matching,
+conditionals, an import statement, lambdas, tuples, partial application,
+optional fields, `Option`, named types, and any way to pipe.
+
+`tree-sitter-wig/install.sh` builds the parser and points neovim at it without
+writing anything into the neovim config.
+
+## Types
+
+Nothing needs a type written down. Every type is inferred, by Hindley–Milner
+extended with row polymorphism for records, so a definition with no signature
+has the most general type its body allows:
+
+```wig
+let same x = x
+let wide r = r.width
+let swatch { id, fill } = box { id, width = 96, height = 64, background = fill } []
+```
+
+`same` is `a -> a`, and can be used at a number in one place and a string in
+the next. `wide` is `{ width : a | r } -> a`: it takes any record with a
+`width`, whatever else the record holds. `swatch` takes any record with at
+least an `id` and a `fill`, and its body fixes what those are, because `box`
+says so.
+
+Definitions are inferred in the order they use each other. A group of
+definitions that use each other is inferred together, and only once the
+group is done does each of them become polymorphic. Modules being forbidden to
+use each other in a circle is what makes this a module at a time: a module's
+types are known before any module that uses it is looked at.
+
+A signature is still allowed, directly above its equation, and is checked
+rather than trusted. A lowercase name in it is a type variable, and means
+every type: `same : a -> a` with a body of `1` is refused. A record type in a
+signature lists every field a value of it has, unless it ends in a row
+variable: `{ width : Num | r }` is a record with a `width` and anything else.
+A record written as a value is always exact.
+
+A field may have a default, written in the type where the field is declared:
 
 ```wig
 panel : { id : Str, width : Num, radius : Num = 16 } -> [Node] -> Node
 ```
 
 A call that leaves `radius` out gets 16, and one that gives it wins. The
-default is an ordinary expression, so it can name anything the file defines,
-and it lives in the type rather than in the parameter pattern because the type
-is what a call site is judged against: a pattern saying a field may be missing
-while the type says it must be there would be two answers to one question.
+default is an ordinary expression, so it can name anything the file defines.
+It lives in the type, and a type is written in a signature, so a definition
+whose record has defaults is the one kind that needs a signature: no body can
+say what a missing field should be. A default is applied where a record
+written at a call is checked against a type that declares it, which is also
+true through a definition with no signature that passes its record on.
 
 Defaults are the reason wig needs no optional fields. The three things that
 get confused with each other are a field that may be absent, a value that may
@@ -132,38 +173,21 @@ element does with its record is building a `Node`, which nothing written in
 wig can do. Only the evaluator treats them differently, and only at the end:
 the record it is handed becomes a node rather than a body to run.
 
-Every definition is checked before a program runs. The checker is
-monomorphic and bidirectional: it checks a body against the type its
-signature declares rather than inferring one, and it has no type variables,
-because with no lambdas and nothing like `map` there is nothing yet for a
-variable to stand for. When those arrive, variables arrive with them.
+Every definition is checked before a program runs. What that catches: a
+body that is not what its signature promises, a field given that the type it
+is checked against does not declare, a missing field with no default,
+arithmetic on a colour, a function given too few or too many arguments, an
+attribute of the wrong type, a type name nothing defines, and a type that
+would have to contain itself. What it cannot: a definition in terms of itself and a division
+by zero, both of which wait for evaluation.
 
-What that catches, before anything is evaluated: a body that is not what its
-signature promises, a field the record it is given does not declare, a
-missing field with no default, arithmetic on a colour, a function given too
-few arguments, an attribute of the wrong type, a type name nothing defines.
-What it cannot: a definition in terms of itself and a division by zero, both
-of which wait for evaluation.
+Inference moves some errors from where a mistake is made to where it shows.
+`wide r = r.width` is accepted on its own, and a record with no `width`
+passed to it is refused at the call. An error always names the line and
+column of the expression whose type did not fit, and the file it is in.
 
-An empty list has no type on its own, so `[]` is only legal where something
-says what it holds — a parameter's type, or an element's children. There is
-no way to annotate an expression.
-
-Everything inside a definition is an expression. There are no statements, no
-blocks and no sequencing: a body is one expression, and a record, a list and
-an application are expressions wherever they appear. The only thing that is
-not an expression is a declaration, and the top level is a list of them —
-which is Haskell's answer too. A file is not an expression either: it is a
-module, and a module is a namespace rather than a value.
-
-Present: records, field access, lists, arithmetic, application, defaults, a
-type checker, modules. Absent: local bindings, state, effects, pattern
-matching, conditionals, an import statement, lambdas, tuples, partial
-application, type variables, optional fields, `Option`, named types, and any
-way to pipe.
-
-`tree-sitter-wig/install.sh` builds the parser and points neovim at it without
-writing anything into the neovim config.
+`[]` is a list of something, `[a]`, and what it holds is settled by where it
+is used. There is no way to annotate an expression.
 
 ## Modules
 
@@ -206,13 +230,12 @@ default a field to something private beside it.
 `src/main.wig` is the root. Its definitions have no path, `main` among them,
 and nothing can use them: there is no `main::` and nothing in it may be `pub`.
 
-Modules may not use each other in a circle. Mandatory signatures would make a
-circle cheap to allow, since checking a use of `ui::panel` needs only its
-signature and no module has to be checked before another. It is refused
-anyway, because it is the direction that can be relaxed: allowing circles
-later breaks no program, while forbidding them later would break every
-program that came to rely on one. Definitions within one module may still use
-each other in any order.
+Modules may not use each other in a circle. That started as the cautious
+choice, the direction that can be relaxed later without breaking a program,
+and inference made it load-bearing: with no signatures to go on, a module's
+types are inferred before any module that uses it, which a circle would make
+impossible. Definitions within one module may still use each other in any
+order.
 
 `box` and `text` are visible from every module without a path, and nothing
 may define them again.
