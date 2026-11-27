@@ -10,4 +10,5 @@ pub mod solver;
 pub mod ty;
 
 pub use crate::checker::Checker;
+pub use crate::checker::ENTRY;
 pub use crate::error::Error;

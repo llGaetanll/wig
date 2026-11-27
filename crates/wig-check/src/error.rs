@@ -4,6 +4,8 @@ use std::fmt::Result;
 
 use wig_lex::Span;
 
+use crate::checker::ENTRY;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
     Mismatch {
@@ -36,6 +38,10 @@ pub enum Error {
     Recursive {
         span: Span,
     },
+    Entry {
+        span: Span,
+        found: String,
+    },
 }
 
 impl Display for Error {
@@ -62,6 +68,9 @@ impl Display for Error {
             } => write!(f, "{span}: {name} takes {wanted} arguments, given {found}"),
             Self::Recursive { span } => {
                 write!(f, "{span}: this would need a type that contains itself")
+            }
+            Self::Entry { span, found } => {
+                write!(f, "{span}: {ENTRY} must be a Node, found {found}")
             }
         }
     }

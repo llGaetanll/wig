@@ -193,6 +193,25 @@ fn a_definition_given_too_few_arguments_is_refused() {
 }
 
 #[test]
+fn main_must_be_a_node() {
+    let found = refused("let main = 4");
+
+    assert_eq!(found.to_string(), "1:1: main must be a Node, found Num");
+}
+
+#[test]
+fn main_may_be_a_node_without_saying_so() {
+    accepted(r#"let main = text { id = "t", content = "hi" }"#);
+}
+
+#[test]
+fn a_main_that_is_a_function_is_refused() {
+    let found = refused(r#"let main n = box { id = "b", width = n, height = n } []"#);
+
+    assert!(matches!(found, Check::Entry { .. }));
+}
+
+#[test]
 fn an_error_shows_the_types_it_inferred() {
     let found = refused("let main = text { id = 4, content = \"x\" }");
 

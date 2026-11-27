@@ -229,6 +229,8 @@ default a field to something private beside it.
 
 `src/main.wig` is the root. Its definitions have no path, `main` among them,
 and nothing can use them: there is no `main::` and nothing in it may be `pub`.
+`main` is what a widget draws, so it must be a `Node`, and the checker refuses
+a `main` of any other type, a function included.
 
 Modules may not use each other in a circle. That started as the cautious
 choice, the direction that can be relaxed later without breaking a program,

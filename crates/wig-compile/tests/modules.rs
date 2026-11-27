@@ -128,7 +128,7 @@ fn modules_that_use_each_other_are_refused() {
 #[test]
 fn definitions_in_one_module_may_use_each_other() {
     let program = modules(
-        "main : Num let main = a::one",
+        r#"let main = box { id = "a", width = a::one, height = 1 } []"#,
         &[("a", "one : Num pub let one = two two : Num let two = 2")],
     );
 

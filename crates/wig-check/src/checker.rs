@@ -20,6 +20,8 @@ use crate::ty::Ty;
 
 const BASES: [&str; 4] = ["Num", "Str", "Color", "Node"];
 
+pub const ENTRY: &str = "main";
+
 pub struct Checker<'a> {
     definitions: &'a HashMap<String, Definition>,
     solver: Solver,
@@ -76,7 +78,24 @@ impl<'a> Checker<'a> {
             }
         }
 
-        Ok(())
+        self.entry().map_err(|err| (ENTRY.to_owned(), err))
+    }
+
+    fn entry(&mut self) -> Result<(), Error> {
+        let Some(definition) = self.definitions.get(ENTRY) else {
+            return Ok(());
+        };
+
+        let scheme = self.env[ENTRY].clone();
+        let found = self.solver.instantiate(&scheme);
+
+        match self.solver.unify(&Ty::named("Node"), &found) {
+            Ok(()) => Ok(()),
+            Err(_) => Err(Error::Entry {
+                span: definition.span,
+                found: self.solver.show(&found),
+            }),
+        }
     }
 
     fn definition(&mut self, definition: &Definition) -> Result<(), Error> {
