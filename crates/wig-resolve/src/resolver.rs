@@ -12,7 +12,9 @@ use wig_lex::Span;
 use crate::error::Error;
 use crate::module::Module;
 use crate::module::qualify;
+use crate::reference::Reference;
 use crate::resolved::Resolved;
+use crate::target::Target;
 
 pub struct Resolver {
     public: HashMap<String, bool>,
@@ -21,8 +23,9 @@ pub struct Resolver {
 
 struct Scope<'a> {
     module: &'a str,
-    locals: Vec<String>,
+    locals: Vec<(String, Span)>,
     uses: BTreeSet<String>,
+    references: Vec<Reference>,
 }
 
 impl Resolver {
@@ -48,6 +51,7 @@ impl Resolver {
             module: &module.name,
             locals: Vec::new(),
             uses: BTreeSet::new(),
+            references: Vec::new(),
         };
 
         for definition in &module.definitions {
@@ -72,6 +76,7 @@ impl Resolver {
         Ok(Resolved {
             definitions,
             uses: scope.uses,
+            references: scope.references,
         })
     }
 
@@ -81,10 +86,20 @@ impl Resolver {
             None => None,
         };
 
+        let qualified = qualify(scope.module, &definition.name);
+        scope.references.push(Reference {
+            span: definition.site,
+            target: Target::Definition(qualified),
+        });
+
         for parameter in &definition.parameters {
-            scope
-                .locals
-                .extend(parameter.names().into_iter().map(|name| name.text.clone()));
+            for name in parameter.names() {
+                scope.locals.push((name.text.clone(), name.span));
+                scope.references.push(Reference {
+                    span: name.span,
+                    target: Target::Local(name.span),
+                });
+            }
         }
 
         let body = self.expr(&definition.body, scope);
@@ -131,7 +146,16 @@ impl Resolver {
     fn expr(&self, expr: &Expr, scope: &mut Scope) -> Result<Expr, Error> {
         let kind = match &expr.kind {
             Kind::Number(_) | Kind::Text(_) | Kind::Colour(_) => expr.kind.clone(),
-            Kind::Name(name) => Kind::Name(self.name(name, expr.span, scope)?),
+            Kind::Name(name) => {
+                let resolved = self.name(name, expr.span, scope)?;
+                let target = self.target(&resolved, scope);
+                scope.references.push(Reference {
+                    span: expr.span,
+                    target,
+                });
+
+                Kind::Name(resolved)
+            }
             Kind::Record(fields) => {
                 let mut out = Vec::with_capacity(fields.len());
 
@@ -208,8 +232,24 @@ impl Resolver {
         Ok(name.to_owned())
     }
 
+    fn target(&self, resolved: &str, scope: &Scope) -> Target {
+        if let Some((_, span)) = scope
+            .locals
+            .iter()
+            .rev()
+            .find(|(local, _)| local == resolved)
+        {
+            return Target::Local(*span);
+        }
+
+        match self.public.contains_key(resolved) {
+            true => Target::Definition(resolved.to_owned()),
+            false => Target::Element(resolved.to_owned()),
+        }
+    }
+
     fn unqualified(&self, name: &str, span: Span, scope: &Scope) -> Result<String, Error> {
-        if scope.locals.iter().any(|local| local == name) {
+        if scope.locals.iter().any(|(local, _)| local == name) {
             return Ok(name.to_owned());
         }
 

@@ -341,7 +341,10 @@ impl Parser {
                     }
                 };
 
-                Ok(Expr { kind, span })
+                Ok(Expr {
+                    kind,
+                    span: span.to(self.ended()),
+                })
             }
         }
     }

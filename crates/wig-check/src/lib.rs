@@ -8,7 +8,9 @@ pub mod row;
 pub mod scheme;
 pub mod solver;
 pub mod ty;
+pub mod typed;
 
 pub use crate::checker::Checker;
 pub use crate::checker::ENTRY;
 pub use crate::error::Error;
+pub use crate::typed::Typed;

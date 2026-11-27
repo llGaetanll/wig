@@ -17,6 +17,7 @@ use crate::row::Row;
 use crate::scheme::Scheme;
 use crate::solver::Solver;
 use crate::ty::Ty;
+use crate::typed::Typed;
 
 const BASES: [&str; 4] = ["Num", "Str", "Color", "Node"];
 
@@ -26,6 +27,8 @@ pub struct Checker<'a> {
     definitions: &'a HashMap<String, Definition>,
     solver: Solver,
     env: HashMap<String, Scheme>,
+    owner: String,
+    seen: Vec<(String, Span, Ty)>,
 }
 
 type Locals = Vec<(String, Ty)>;
@@ -36,10 +39,12 @@ impl<'a> Checker<'a> {
             definitions,
             solver: Solver::default(),
             env: HashMap::new(),
+            owner: String::new(),
+            seen: Vec::new(),
         }
     }
 
-    pub fn check(mut self) -> Result<(), (String, Error)> {
+    pub fn check(mut self) -> Result<Vec<Typed>, (String, Error)> {
         let definitions = self.definitions;
         let mut names: Vec<&String> = definitions.keys().collect();
         names.sort_unstable();
@@ -78,7 +83,26 @@ impl<'a> Checker<'a> {
             }
         }
 
-        self.entry().map_err(|err| (ENTRY.to_owned(), err))
+        self.entry().map_err(|err| (ENTRY.to_owned(), err))?;
+
+        for (name, definition) in definitions {
+            let ty = self.env[name].ty.clone();
+            self.seen.push((name.clone(), definition.site, ty));
+        }
+
+        Ok(self
+            .seen
+            .iter()
+            .map(|(owner, span, ty)| Typed {
+                owner: owner.clone(),
+                span: *span,
+                ty: self.solver.show(ty),
+            })
+            .collect())
+    }
+
+    fn see(&mut self, span: Span, ty: &Ty) {
+        self.seen.push((self.owner.clone(), span, ty.clone()));
     }
 
     fn entry(&mut self) -> Result<(), Error> {
@@ -100,6 +124,7 @@ impl<'a> Checker<'a> {
 
     fn definition(&mut self, definition: &Definition) -> Result<(), Error> {
         let span = definition.span;
+        self.owner = definition.name.clone();
         let mut locals = Vec::new();
 
         let Some(signature) = &definition.signature else {
@@ -175,6 +200,7 @@ impl<'a> Checker<'a> {
     ) -> Result<(), Error> {
         let names = match parameter {
             Parameter::Name(name) => {
+                self.see(name.span, declared);
                 locals.push((name.text.clone(), declared.clone()));
 
                 return Ok(());
@@ -194,7 +220,8 @@ impl<'a> Checker<'a> {
 
         self.unify(&pattern, declared, span)?;
 
-        for (name, field) in fields {
+        for ((name, field), given) in fields.into_iter().zip(names) {
+            self.see(given.span, &field.of);
             locals.push((name, field.of));
         }
 
@@ -202,6 +229,10 @@ impl<'a> Checker<'a> {
     }
 
     fn expect(&mut self, expr: &Expr, wanted: &Ty, locals: &mut Locals) -> Result<(), Error> {
+        if matches!(expr.kind, Kind::Record(_) | Kind::List(_)) {
+            self.see(expr.span, wanted);
+        }
+
         match (&expr.kind, self.solver.shallow(wanted)) {
             (Kind::Record(given), Ty::Record(row)) => self.record(given, &row, expr.span, locals),
             (Kind::List(items), Ty::List(of)) => {
@@ -272,6 +303,13 @@ impl<'a> Checker<'a> {
     }
 
     fn infer(&mut self, expr: &Expr, locals: &mut Locals) -> Result<Ty, Error> {
+        let ty = self.synthesise(expr, locals)?;
+        self.see(expr.span, &ty);
+
+        Ok(ty)
+    }
+
+    fn synthesise(&mut self, expr: &Expr, locals: &mut Locals) -> Result<Ty, Error> {
         match &expr.kind {
             Kind::Number(_) => Ok(Ty::named("Num")),
             Kind::Text(_) => Ok(Ty::named("Str")),
