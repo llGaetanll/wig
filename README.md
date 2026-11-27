@@ -1,8 +1,11 @@
 # wig
 
-A language for writing interfaces, in the shape of Haskell, and the tools
-that read it. `docs/LANGUAGE.md` is what the language is;
-`docs/FORMATTER.md` is how it is written down.
+wig is a statically typed functional programming language for writing user
+interfaces for gtk. It comes with a formatter, a tree sitter plugin, and even an
+lsp.
+
+See `docs/LANGUAGE.md` for details on the language, and `docs/FORMATTER.md` for
+details on the format.
 
 ```
 wig new bar                             a project: wig.toml and src/main.wig
