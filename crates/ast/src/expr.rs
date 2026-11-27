@@ -1,14 +1,16 @@
 use crate::operator::Operator;
+use serde::Deserialize;
+use serde::Serialize;
 use wig_lex::Span;
 use wig_tree::Color;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Expr {
     pub kind: Kind,
     pub span: Span,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Kind {
     Number(f64),
     Text(String),

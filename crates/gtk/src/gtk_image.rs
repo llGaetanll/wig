@@ -8,10 +8,11 @@ use gtk::prelude::OffscreenWindowExt;
 use gtk::prelude::WidgetExt;
 
 use crate::gtk_backend::build_tree;
+use crate::gtk_backend::prefix;
 use wig_tree::Node;
 
 pub fn to_pixbuf(root: &Node) -> Result<Pixbuf, Error> {
-    let (widget, css) = build_tree(root);
+    let (widget, css) = build_tree(root, &prefix());
 
     let provider = gtk::CssProvider::new();
     provider.load_from_data(css.as_bytes())?;

@@ -1,6 +1,8 @@
 mod args;
 mod command;
 mod demo;
+mod source;
+mod widget;
 
 use std::ffi::OsStr;
 use std::path::Path;
@@ -17,6 +19,7 @@ use wig_svg::SvgBackend;
 use crate::args::Args;
 use crate::command::Command;
 use crate::demo::opening;
+use crate::source::source;
 
 const FRAMES: usize = 11;
 
@@ -24,26 +27,18 @@ fn main() {
     tracing_subscriber::fmt().init();
 
     match Args::parse().command {
-        Some(Command::Svg { path }) => SvgBackend::new(path).render(&opening().sample(0.0)),
-        Some(Command::Compare { dir }) => compare(&dir),
-        Some(Command::Animate { dir }) => animate(&dir),
-        Some(Command::Fmt { path, write }) => format(&path, write),
-        Some(Command::Render { path, entry, svg }) => render(&path, &entry, svg.as_deref()),
-        None => show(),
+        Command::New { name } => widget::new(&name),
+        Command::Build { path } => widget::build(&path),
+        Command::Daemon => widget::daemon(),
+        Command::List => widget::list(),
+        Command::Load { name } => widget::load(&name),
+        Command::Unload { name } => widget::unload(&name),
+        Command::Fmt { path, write } => format(&path, write),
+        Command::Render { path, entry, svg } => render(&path, &entry, svg.as_deref()),
+        Command::Svg { path } => SvgBackend::new(path).render(&opening().sample(0.0)),
+        Command::Compare { dir } => compare(&dir),
+        Command::Animate { dir } => animate(&dir),
     }
-}
-
-fn show() {
-    let mut backend = match GtkBackend::new() {
-        Ok(backend) => backend,
-        Err(err) => {
-            error!(%err, "gtk backend failed to start");
-            return;
-        }
-    };
-
-    backend.render(&opening().sample(1.0));
-    backend.run();
 }
 
 fn compare(dir: &Path) {
@@ -184,25 +179,4 @@ fn sources(path: &Path) -> Vec<PathBuf> {
     paths.sort();
 
     paths
-}
-
-fn source(path: &Path) -> std::io::Result<String> {
-    if path.is_file() {
-        return std::fs::read_to_string(path);
-    }
-
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(path)?
-        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
-        .filter(|path| path.extension() == Some(OsStr::new("wig")))
-        .collect();
-    paths.sort();
-
-    let mut source = String::new();
-
-    for path in paths {
-        source.push_str(&std::fs::read_to_string(path)?);
-        source.push('\n');
-    }
-
-    Ok(source)
 }

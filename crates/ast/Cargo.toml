@@ -6,3 +6,4 @@ edition.workspace = true
 [dependencies]
 wig-lex.workspace = true
 wig-tree.workspace = true
+serde.workspace = true

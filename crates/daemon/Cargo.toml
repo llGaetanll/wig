@@ -1,0 +1,15 @@
+[package]
+name = "wig-daemon"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-backend.workspace = true
+wig-eval.workspace = true
+wig-gtk.workspace = true
+wig-ir.workspace = true
+async-channel.workspace = true
+gtk.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

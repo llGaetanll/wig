@@ -1,6 +1,8 @@
 use crate::type_field::TypeField;
+use serde::Deserialize;
+use serde::Serialize;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Type {
     Name(String),
     Function(Box<Type>, Box<Type>),

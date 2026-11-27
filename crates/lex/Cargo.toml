@@ -5,3 +5,4 @@ edition.workspace = true
 
 [dependencies]
 wig-tree.workspace = true
+serde.workspace = true

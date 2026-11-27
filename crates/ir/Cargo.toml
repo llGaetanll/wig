@@ -1,0 +1,9 @@
+[package]
+name = "wig-ir"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-ast.workspace = true
+serde.workspace = true
+serde_json.workspace = true

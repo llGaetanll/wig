@@ -1,10 +1,13 @@
 use std::fmt::Write;
+use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::Ordering;
 
 use gtk::glib::BoolError;
 use gtk::prelude::Cast;
 use gtk::prelude::ContainerExt;
 use gtk::prelude::CssProviderExt;
 use gtk::prelude::FixedExt;
+use gtk::prelude::GtkWindowExt;
 use gtk::prelude::StyleContextExt;
 use gtk::prelude::WidgetExt;
 use gtk_layer_shell::Edge;
@@ -22,9 +25,13 @@ use wig_tree::TEXT_COLOR;
 
 const MARGIN: i32 = 16;
 
+static WINDOWS: AtomicUsize = AtomicUsize::new(0);
+
 pub struct GtkBackend {
     window: gtk::Window,
     provider: gtk::CssProvider,
+    screen: gtk::gdk::Screen,
+    prefix: String,
 }
 
 impl GtkBackend {
@@ -51,11 +58,21 @@ impl GtkBackend {
             gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
         );
 
-        Ok(Self { window, provider })
+        Ok(Self {
+            window,
+            provider,
+            screen,
+            prefix: prefix(),
+        })
     }
 
     pub fn run(&self) {
         gtk::main();
+    }
+
+    pub fn close(&self) {
+        gtk::StyleContext::remove_provider_for_screen(&self.screen, &self.provider);
+        self.window.close();
     }
 }
 
@@ -65,7 +82,7 @@ impl Backend for GtkBackend {
             self.window.remove(&child);
         }
 
-        let (widget, css) = build_tree(root);
+        let (widget, css) = build_tree(root, &self.prefix);
 
         if let Err(err) = self.provider.load_from_data(css.as_bytes()) {
             error!(%err, "generated stylesheet rejected");
@@ -76,20 +93,24 @@ impl Backend for GtkBackend {
     }
 }
 
-pub(crate) fn build_tree(root: &Node) -> (gtk::Widget, String) {
+pub(crate) fn prefix() -> String {
+    format!("wig{}", WINDOWS.fetch_add(1, Ordering::Relaxed))
+}
+
+pub(crate) fn build_tree(root: &Node, prefix: &str) -> (gtk::Widget, String) {
     let mut css = format!(
         "window {{ background-color: transparent; }}\n\
          label {{ font-family: {FONT_FAMILY}; font-size: {FONT_SIZE}px; color: rgb({}, {}, {}); }}\n",
         TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b
     );
     let mut next = 0;
-    let widget = build(root, &mut css, &mut next);
+    let widget = build(root, prefix, &mut css, &mut next);
 
     (widget, css)
 }
 
-fn build(node: &Node, css: &mut String, next: &mut usize) -> gtk::Widget {
-    let class = format!("wig-{next}");
+fn build(node: &Node, prefix: &str, css: &mut String, next: &mut usize) -> gtk::Widget {
+    let class = format!("{prefix}-{next}");
     *next += 1;
     push_rules(&class, &node.style, css);
 
@@ -98,7 +119,7 @@ fn build(node: &Node, css: &mut String, next: &mut usize) -> gtk::Widget {
             let fixed = gtk::Fixed::new();
 
             for child in &node.children {
-                let built = build(child, css, next);
+                let built = build(child, prefix, css, next);
                 fixed.put(
                     &built,
                     child.style.position.x as i32,
