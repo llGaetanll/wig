@@ -27,14 +27,14 @@ the half a definition cannot do without. If signatures ever become optional,
 an equation with none above it still has to say where it starts.
 
 ```wig
-panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
+    panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
 let panel { id, width, height } cs =
     box { id, width, height, radius = 16, background = theme.paper } cs
 
-margin : Num
+    margin : Num
 let margin = 24
 
-main : Node
+    main : Node
 let main =
     panel { id = "card", width = 320, height = 200 } [
         swatch {
@@ -173,7 +173,7 @@ directory is only part of a name; it is not a module of its own. A
 definition in another module is reached through its path:
 
 ```wig
-main : Node
+    main : Node
 let main = ui::panel { id = "card", width = 320, height = 200 } []
 ```
 
@@ -192,16 +192,16 @@ types it will one day name.
 A definition is private to its module unless its equation says `pub`:
 
 ```wig
-panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
+        panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
 pub let panel { id, width, height } cs = box { id, width, height } cs
 ```
 
 `pub` goes before the `let` of the equation and only there: saying it on both
 lines would be saying it twice, and it belongs with the keyword that marks
-where a definition starts. The cost is that the two lines no longer line up,
-which the formatter leaves alone rather than padding one of them. A default
-in a signature belongs to the module that wrote it, so a `pub` component can
-default a field to something private beside it.
+where a definition starts. The two lines would then start differently, so the
+formatter indents the signature until its name sits over the equation's. A
+default in a signature belongs to the module that wrote it, so a `pub`
+component can default a field to something private beside it.
 
 `src/main.wig` is the root. Its definitions have no path, `main` among them,
 and nothing can use them: there is no `main::` and nothing in it may be `pub`.

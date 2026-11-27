@@ -3,13 +3,13 @@
     runs until the closing marker, so it can hold more than one line.
 ]]--
 
-accent : Color
+    accent : Color
 let accent = #c84b31
 
-paper : Color
+    paper : Color
 let paper = #ececf0
 
-swatch : Str -> Color -> Node
+    swatch : Str -> Color -> Node
 let swatch id fill =
     box {
         id,
@@ -20,7 +20,7 @@ let swatch id fill =
         at = { x = 24, y = 24 }
     } []
 
-card : Node
+    card : Node
 let card =
     box {
         id = "card",
