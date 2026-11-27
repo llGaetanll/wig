@@ -32,11 +32,6 @@ pub enum Kind {
         right: Box<Expr>,
     },
     Negate(Box<Expr>),
-    Let {
-        name: String,
-        value: Box<Expr>,
-        body: Box<Expr>,
-    },
 }
 
 impl std::fmt::Display for Expr {

@@ -138,14 +138,6 @@ impl<'a> Checker<'a> {
 
                 Ok(())
             }
-            (Kind::Let { name, value, body }, _) => {
-                let of = self.infer(value, locals)?;
-                locals.push((name.clone(), of));
-                let result = self.expect(body, wanted, locals);
-                locals.pop();
-
-                result
-            }
             _ => {
                 let found = self.infer(expr, locals)?;
 
@@ -255,14 +247,6 @@ impl<'a> Checker<'a> {
                 self.expect(inner, &named("Num"), locals)?;
 
                 Ok(named("Num"))
-            }
-            Kind::Let { name, value, body } => {
-                let of = self.infer(value, locals)?;
-                locals.push((name.clone(), of));
-                let result = self.infer(body, locals);
-                locals.pop();
-
-                result
             }
             Kind::Apply { .. } => self.apply(expr, locals),
         }

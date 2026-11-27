@@ -64,7 +64,7 @@ module.exports = grammar({
       ),
 
     _expression: ($) =>
-      choice($._operand, $.binary_expression, $.let_expression),
+      choice($._operand, $.binary_expression),
 
     _operand: ($) => choice($._atom, $.application, $.unary_expression),
 
@@ -78,16 +78,6 @@ module.exports = grammar({
 
     application: ($) =>
       prec.left(4, seq(field("function", $._atom), repeat1($._atom))),
-
-    let_expression: ($) =>
-      seq(
-        "let",
-        field("name", $.identifier),
-        "=",
-        field("value", $._expression),
-        "in",
-        field("body", $._expression),
-      ),
 
     _atom: ($) =>
       choice(

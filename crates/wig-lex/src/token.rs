@@ -3,7 +3,6 @@ use wig_tree::Color;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Token {
     Let,
-    In,
     Pub,
     Comment(String),
     BlockComment(String),
@@ -34,7 +33,6 @@ impl std::fmt::Display for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Let => write!(f, "let"),
-            Self::In => write!(f, "in"),
             Self::Pub => write!(f, "pub"),
             Self::Comment(text) => write!(f, "--{text}"),
             Self::BlockComment(text) => write!(f, "--[[{text}]]--"),

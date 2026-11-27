@@ -68,18 +68,6 @@ fn builds_a_tree_from_a_signature_a_component_and_children() {
 }
 
 #[test]
-fn a_binding_holds_for_the_body_that_follows_it() {
-    let program = parse(
-        r#"
-        let main : Node
-        let main = let name = "root" in box { id = name, width = 1, height = 1 } []
-        "#,
-    );
-
-    assert_eq!(program.node("main").expect("the tree builds").id, "root");
-}
-
-#[test]
 fn a_field_may_be_punned_and_a_parameter_destructured() {
     let program = parse(
         r#"

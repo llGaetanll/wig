@@ -47,9 +47,6 @@ pub fn single(expr: &Expr) -> String {
                 wrap(right, tighter(own))
             )
         }
-        Kind::Let { name, value, body } => {
-            format!("let {name} = {} in {}", single(value), single(body))
-        }
     }
 }
 
@@ -78,7 +75,6 @@ pub fn level(expr: &Expr) -> Level {
         Kind::Apply { .. } => Level::Apply,
         Kind::Negate(_) => Level::Negate,
         Kind::Binary { operator, .. } => level_of(*operator),
-        Kind::Let { .. } => Level::Binding,
         _ => Level::Atom,
     }
 }

@@ -159,14 +159,26 @@ fn the_same_name_in_two_modules_is_two_definitions() {
 }
 
 #[test]
-fn a_local_hides_a_definition_of_the_same_name() {
+fn a_parameter_hides_a_definition_of_the_same_name() {
     let program = modules(
-        "let side : Num let side = 4 let main : Num let main = let side = 7 in side",
+        r#"
+        let side : Num
+        let side = 4
+
+        let square : Num -> Node
+        let square side = box { id = "a", width = side, height = side } []
+
+        let main : Node
+        let main = square 7
+        "#,
         &[],
     )
     .expect("it compiles");
 
-    assert!(program.signature("main").is_some());
+    assert_eq!(
+        program.node("main").expect("the tree builds").style.width,
+        Some(7.0)
+    );
 }
 
 #[test]

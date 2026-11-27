@@ -213,20 +213,6 @@ impl Formatter {
 
                 out
             }
-            Kind::Let { name, value, body } => {
-                let opening = format!("let {name} = ");
-                let mut out =
-                    self.block(value, Room::at(room.depth).after(opening.len()).before(3));
-                out[0] = format!("{opening}{}", out[0]);
-
-                if let Some(last) = out.last_mut() {
-                    last.push_str(" in");
-                }
-
-                out.extend(self.placed(body, Room::at(room.depth).before(room.reserved)));
-
-                out
-            }
             _ => vec![line],
         }
     }
@@ -275,7 +261,6 @@ fn breaks(expr: &Expr) -> bool {
         Kind::List(items) => !items.is_empty(),
         Kind::Record(fields) => fields.iter().any(|(_, value)| breaks(value)),
         Kind::Apply { function, argument } => breaks(function) || breaks(argument),
-        Kind::Let { value, body, .. } => breaks(value) || breaks(body),
         _ => false,
     }
 }
@@ -404,23 +389,6 @@ mod tests {
         let source = "let main : Node\nlet main = box { id = \"a\", width = 1, height = 1 } []\n";
 
         assert_eq!(format(source), source);
-    }
-
-    #[test]
-    fn a_list_bound_by_let_breaks_before_the_in() {
-        let source = "let main : Node\nlet main = let cs = [a] in panel cs\n";
-
-        assert_eq!(
-            format(source).lines().collect::<Vec<&str>>(),
-            vec![
-                "let main : Node",
-                "let main =",
-                "    let cs = [",
-                "        a",
-                "    ] in",
-                "    panel cs",
-            ]
-        );
     }
 
     #[test]

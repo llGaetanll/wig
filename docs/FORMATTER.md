@@ -108,9 +108,7 @@ The formatter has no opinions about meaning. Three properties are tested:
 ## What it does not do yet
 
 A long arithmetic expression stays on one line: there is no rule for breaking
-around an operator, because nothing in the repo has needed one. A `let .. in`
-chain puts each binding on its own line and the body under them, which is
-what the demo wanted and all it has been asked for.
+around an operator, because nothing in the repo has needed one.
 
 Every construct the language grows from here needs a line in this file and a
 branch in the printer, which is the whole reason it exists this early.

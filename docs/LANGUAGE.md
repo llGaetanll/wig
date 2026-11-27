@@ -23,17 +23,19 @@ let panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
 let panel { id, width, height } cs =
     box { id, width, height, radius = 16, background = theme.paper } cs
 
+let margin : Num
+let margin = 24
+
 let main : Node
 let main =
-    let margin = 24 in
-    let width = 320 in
-    panel { id = "card", width, height = 200 } [
-        swatch { id = "swatch", fill = theme.accent,
-                 at = { x = margin, y = margin } },
-        label { id = "title", content = "wig",
-                at = { x = margin, y = 104 } },
-        divider { id = "rule", width = width - margin * 2,
-                  at = { x = margin, y = 134 } } ]
+    panel { id = "card", width = 320, height = 200 } [
+        swatch {
+            id = "swatch",
+            fill = theme.accent,
+            at = { x = margin, y = 24 }
+        },
+        label { id = "title", content = "wig", at = { x = margin, y = 104 } }
+    ]
 ```
 
 Attributes are a record, not positional arguments, because an element has many
@@ -82,8 +84,12 @@ Comments are `--` to the end of a line, or `--[[` to `]]--` across as many
 lines as you like. Tao's `#` was given up so that `#c84b31` can be a colour: a
 UI language writes far more colours than comments.
 
-`let name = value in body` is the same keyword inside an expression, told
-apart by the `in`, and costs the grammar nothing.
+There are no local bindings. A name inside a body is a parameter or a
+definition, and both have a type that was written down, so the checker never
+has to work out what a name holds. A value worth naming is a definition of its
+own, private to its module unless it says `pub`. `let .. in` was in the
+language and came out: it was the one name without a declared type, and the
+one place `let` meant two things. Putting it back would break no program.
 
 Every definition carries a signature, and one without it is an error naming
 it. That is not politeness: with a declared type for everything at the top
@@ -137,17 +143,17 @@ says what it holds — a parameter's type, or an element's children. There is
 no way to annotate an expression.
 
 Everything inside a definition is an expression. There are no statements, no
-blocks and no sequencing: a body is one expression, `let .. in` is an
-expression, and a record, a list and an application are expressions wherever
-they appear. The only thing that is not an expression is a declaration, and
-the top level is a list of them — which is Haskell's answer too. A file is
-not an expression either: it is a module, and a module is a namespace rather
-than a value.
+blocks and no sequencing: a body is one expression, and a record, a list and
+an application are expressions wherever they appear. The only thing that is
+not an expression is a declaration, and the top level is a list of them —
+which is Haskell's answer too. A file is not an expression either: it is a
+module, and a module is a namespace rather than a value.
 
-Present: records, field access, lists, arithmetic, application, `let .. in`,
-defaults, a type checker, modules. Absent: state, effects, pattern matching,
-conditionals, an import statement, lambdas, tuples, partial application, type
-variables, optional fields, `Option`, named types, and any way to pipe.
+Present: records, field access, lists, arithmetic, application, defaults, a
+type checker, modules. Absent: local bindings, state, effects, pattern
+matching, conditionals, an import statement, lambdas, tuples, partial
+application, type variables, optional fields, `Option`, named types, and any
+way to pipe.
 
 `tree-sitter-wig/install.sh` builds the parser and points neovim at it without
 writing anything into the neovim config.

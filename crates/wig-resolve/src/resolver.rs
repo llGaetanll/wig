@@ -164,18 +164,6 @@ impl Resolver {
                 right: Box::new(self.expr(right, scope)?),
             },
             Kind::Negate(inner) => Kind::Negate(Box::new(self.expr(inner, scope)?)),
-            Kind::Let { name, value, body } => {
-                let value = self.expr(value, scope)?;
-                scope.locals.push(name.clone());
-                let body = self.expr(body, scope);
-                scope.locals.pop();
-
-                Kind::Let {
-                    name: name.clone(),
-                    value: Box::new(value),
-                    body: Box::new(body?),
-                }
-            }
         };
 
         Ok(Expr {

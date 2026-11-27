@@ -5,5 +5,4 @@ pub enum Level {
     Negate,
     Product,
     Sum,
-    Binding,
 }

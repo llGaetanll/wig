@@ -99,14 +99,6 @@ impl Program {
                 Ok(Value::Record(out))
             }
             Kind::List(items) => Ok(Value::List(self.each(items, locals, running)?)),
-            Kind::Let { name, value, body } => {
-                let value = self.eval(value, locals, running)?;
-                locals.push((name.clone(), value));
-                let result = self.eval(body, locals, running);
-                locals.pop();
-
-                result
-            }
             Kind::Field { record, name } => self.field(record, name, expr.span, locals, running),
             Kind::Apply { .. } => {
                 let mut arguments = Vec::new();

@@ -181,10 +181,6 @@ impl Parser {
     }
 
     fn expression(&mut self) -> Result<Expr, Error> {
-        if self.peek() == Some(&Token::Let) {
-            return self.binding();
-        }
-
         self.sum()
     }
 
@@ -371,26 +367,6 @@ impl Parser {
         self.expect(&Token::CloseParen)?;
 
         Ok(inner)
-    }
-
-    fn binding(&mut self) -> Result<Expr, Error> {
-        let span = self.span();
-        self.expect(&Token::Let)?;
-        let name = self.name()?;
-        self.expect(&Token::Equals)?;
-        let value = Box::new(self.expression()?);
-        self.expect(&Token::In)?;
-
-        let body = self.expression()?;
-
-        Ok(Expr {
-            kind: Kind::Let {
-                name,
-                value,
-                body: Box::new(body),
-            },
-            span: span.to(self.ended()),
-        })
     }
 
     fn path(&mut self, first: String) -> Result<String, Error> {
