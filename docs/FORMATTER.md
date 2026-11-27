@@ -79,10 +79,9 @@ shows up as a ten-line diff. This is the thing that just bit the demo.
 can be reordered without touching its last line, but the formatter normalises
 it away, because it is choosing the one spelling.
 
-**A signature stays with its equation.** No blank line between `let swatch :`
+**A signature stays with its equation.** No blank line between `swatch :`
 and `let swatch { .. } =`, ever, and at most one blank line between
-definitions. When a signature does not fit, the type moves to its own line
-indented one level, which is what `components/ui.wig` does now.
+definitions.
 
 **Binary operators get spaces, prefix minus does not.** `width - margin * 2`,
 and `{ x = -4 }`. This is where the formatter earns its keep: `half 20 -1`

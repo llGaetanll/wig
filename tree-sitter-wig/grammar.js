@@ -9,30 +9,27 @@ module.exports = grammar({
 
   word: ($) => $.identifier,
 
+  conflicts: ($) => [[$._operand, $.application], [$.application]],
+
   rules: {
     source_file: ($) => repeat($._declaration),
 
     _declaration: ($) => choice($.signature, $.equation),
 
     signature: ($) =>
-      seq(
-        optional($.visibility),
-        "let",
-        field("name", $.identifier),
-        ":",
-        field("type", $._type),
-      ),
-
-    visibility: ($) => "pub",
+      seq(field("name", $.identifier), ":", field("type", $._type)),
 
     equation: ($) =>
       seq(
+        optional($.visibility),
         "let",
         field("name", $.identifier),
         field("parameters", repeat($._pattern)),
         "=",
         field("body", $._expression),
       ),
+
+    visibility: ($) => "pub",
 
     _pattern: ($) => choice($.identifier, $.field_pattern),
 
@@ -77,7 +74,7 @@ module.exports = grammar({
     unary_expression: ($) => prec(3, seq("-", $._operand)),
 
     application: ($) =>
-      prec.left(4, seq(field("function", $._atom), repeat1($._atom))),
+      seq(field("function", $._atom), repeat1($._atom)),
 
     _atom: ($) =>
       choice(

@@ -24,30 +24,38 @@ impl Parser {
 
     pub fn definitions(&mut self) -> Result<Vec<Definition>, Error> {
         let mut out = Vec::new();
-        let mut declared: Option<(String, bool, Type, Span)> = None;
+        let mut declared: Option<(String, Type, Span)> = None;
 
         while self.peek().is_some() {
             let span = self.span();
             let public = self.eat(&Token::Pub);
-            self.expect(&Token::Let)?;
-            let name = self.name()?;
 
-            if self.eat(&Token::Colon) {
+            if self.signature_ahead() {
+                let name = self.name()?;
+
+                if public {
+                    return Err(Error::PublicSignature { span, name });
+                }
+
+                self.expect(&Token::Colon)?;
                 let signature = self.type_expression()?;
 
-                if let Some((earlier, _, _, span)) = declared {
+                if let Some((earlier, _, span)) = declared {
                     return Err(Error::NoEquation {
                         span,
                         name: earlier,
                     });
                 }
 
-                declared = Some((name, public, signature, span));
+                declared = Some((name, signature, span));
                 continue;
             }
 
-            if public {
-                return Err(Error::PublicEquation { span, name });
+            self.expect(&Token::Let)?;
+            let name = self.name()?;
+
+            if self.peek() == Some(&Token::Colon) {
+                return Err(Error::LetSignature { span, name });
             }
 
             let parameters = self.parameters()?;
@@ -55,7 +63,7 @@ impl Parser {
             let body = self.expression()?;
 
             match declared.take() {
-                Some((earlier, public, signature, declaration)) if earlier == name => {
+                Some((earlier, signature, declaration)) if earlier == name => {
                     out.push(Definition {
                         name,
                         public,
@@ -65,7 +73,7 @@ impl Parser {
                         span: declaration.to(self.ended()),
                     })
                 }
-                Some((earlier, _, _, span)) => {
+                Some((earlier, _, span)) => {
                     return Err(Error::NoEquation {
                         span,
                         name: earlier,
@@ -75,7 +83,7 @@ impl Parser {
             }
         }
 
-        if let Some((name, _, _, span)) = declared {
+        if let Some((name, _, span)) = declared {
             return Err(Error::NoEquation { span, name });
         }
 
@@ -248,7 +256,16 @@ impl Parser {
         Ok(left)
     }
 
+    fn signature_ahead(&self) -> bool {
+        matches!(self.peek(), Some(Token::Identifier(_)))
+            && matches!(self.look(1), Some(Token::Colon))
+    }
+
     fn starts_atom(&self) -> bool {
+        if self.signature_ahead() {
+            return false;
+        }
+
         matches!(
             self.peek(),
             Some(
@@ -394,7 +411,13 @@ impl Parser {
     }
 
     fn peek(&self) -> Option<&Token> {
-        self.tokens.get(self.at).map(|spanned| &spanned.token)
+        self.look(0)
+    }
+
+    fn look(&self, ahead: usize) -> Option<&Token> {
+        self.tokens
+            .get(self.at + ahead)
+            .map(|spanned| &spanned.token)
     }
 
     fn ended(&self) -> Span {
@@ -474,7 +497,7 @@ mod tests {
 
     #[test]
     fn a_span_reaches_the_end_of_what_it_covers() {
-        let source = "let main : Node\nlet main = box { id = \"root\" } []";
+        let source = "main : Node\nlet main = box { id = \"root\" } []";
         let tokens = Lexer::new(source).tokens().expect("the source lexes");
         let definitions = Parser::new(tokens).definitions().expect("it parses");
         let span = definitions[0].span;

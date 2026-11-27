@@ -10,23 +10,31 @@ Both could have shared `::`, since nothing in an expression is annotated yet,
 but the day an expression can be, `(ui :: Node)` and `ui::panel` would be
 the same tokens asking two different questions.
 
-Every definition begins with `let`, the only keyword the language needs for
-one. It is not decoration. Application by juxtaposition with no layout rule
-would otherwise leave the top level ambiguous — after `let main = panel x`, a
-following `swatch { id } = ..` could be another argument — and nothing resolves
-it until the `=` arrives, which is past what one token of lookahead can see.
-With `let` the grammar has no conflicts at all, and a plain recursive descent
-parser needs no backtracking.
+A signature is a name and a type, and nothing else. An equation begins with
+`let`, the only keyword the language needs for one. It is not decoration.
+Application by juxtaposition with no layout rule would otherwise leave the top
+level ambiguous — after `let main = panel x`, a following `swatch { id } = ..`
+could be another argument — and nothing resolves it until the `=` arrives,
+which is past what any fixed lookahead can see. A signature needs no keyword
+because its second token says what it is: a name followed by `:` cannot be an
+argument, since `:` appears in no expression. So the grammar is read with two
+tokens of lookahead at most, and a plain recursive descent parser needs no
+backtracking. That is also why an expression that is one day annotated will
+have to be in parentheses, `(e : T)`.
+
+`let` sits on the equation rather than the signature because the equation is
+the half a definition cannot do without. If signatures ever become optional,
+an equation with none above it still has to say where it starts.
 
 ```wig
-let panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
+panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
 let panel { id, width, height } cs =
     box { id, width, height, radius = 16, background = theme.paper } cs
 
-let margin : Num
+margin : Num
 let margin = 24
 
-let main : Node
+main : Node
 let main =
     panel { id = "card", width = 320, height = 200 } [
         swatch {
@@ -102,7 +110,7 @@ and no field may be absent. A field may have a default, written in the type
 where the field is declared:
 
 ```wig
-let panel : { id : Str, width : Num, radius : Num = 16 } -> [Node] -> Node
+panel : { id : Str, width : Num, radius : Num = 16 } -> [Node] -> Node
 ```
 
 A call that leaves `radius` out gets 16, and one that gives it wins. The
@@ -165,7 +173,7 @@ directory is only part of a name; it is not a module of its own. A
 definition in another module is reached through its path:
 
 ```wig
-let main : Node
+main : Node
 let main = ui::panel { id = "card", width = 320, height = 200 } []
 ```
 
@@ -181,17 +189,19 @@ into a namespace, so `ui::theme.paper` is the field `paper` of the value
 checker, and leaves a module free to hold what a record cannot, like the
 types it will one day name.
 
-A definition is private to its module unless its signature says `pub`:
+A definition is private to its module unless its equation says `pub`:
 
 ```wig
-pub let panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
-let panel { id, width, height } cs = box { id, width, height } cs
+panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
+pub let panel { id, width, height } cs = box { id, width, height } cs
 ```
 
-`pub` goes on the signature and only there. The signature is the part of a
-definition another module is shown, and saying it on both lines would be
-saying it twice. A default in a signature belongs to the module that wrote it,
-so a `pub` component can default a field to something private beside it.
+`pub` goes before the `let` of the equation and only there: saying it on both
+lines would be saying it twice, and it belongs with the keyword that marks
+where a definition starts. The cost is that the two lines no longer line up,
+which the formatter leaves alone rather than padding one of them. A default
+in a signature belongs to the module that wrote it, so a `pub` component can
+default a field to something private beside it.
 
 `src/main.wig` is the root. Its definitions have no path, `main` among them,
 and nothing can use them: there is no `main::` and nothing in it may be `pub`.

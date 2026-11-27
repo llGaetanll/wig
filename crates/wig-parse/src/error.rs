@@ -23,7 +23,11 @@ pub enum Error {
         span: Span,
         name: String,
     },
-    PublicEquation {
+    PublicSignature {
+        span: Span,
+        name: String,
+    },
+    LetSignature {
         span: Span,
         name: String,
     },
@@ -46,11 +50,14 @@ impl Display for Error {
             Self::NoEquation { span, name } => {
                 write!(f, "{span}: {name} has a type signature but no definition")
             }
-            Self::PublicEquation { span, name } => {
+            Self::PublicSignature { span, name } => {
                 write!(
                     f,
-                    "{span}: pub goes on the signature of {name}, not its equation"
+                    "{span}: pub goes on the equation of {name}, not its signature"
                 )
+            }
+            Self::LetSignature { span, name } => {
+                write!(f, "{span}: the signature of {name} is written without let")
             }
         }
     }

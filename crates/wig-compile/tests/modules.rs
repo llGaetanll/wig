@@ -6,18 +6,18 @@ use wig_parse::Error as Parse;
 use wig_resolve::Error as Resolve;
 
 const THEME: &str = r#"
-    pub let accent : Color
-    let accent = shade
+    accent : Color
+    pub let accent = shade
 
-    let shade : Color
+    shade : Color
     let shade = #c84b31
 "#;
 
 const UI: &str = r#"
-    pub let swatch : { id : Str, fill : Color = theme::accent } -> Node
-    let swatch { id, fill } = box { id, width = side, height = side, background = fill } []
+    swatch : { id : Str, fill : Color = theme::accent } -> Node
+    pub let swatch { id, fill } = box { id, width = side, height = side, background = fill } []
 
-    let side : Num
+    side : Num
     let side = 10
 "#;
 
@@ -42,7 +42,7 @@ fn refused(main: &str, others: &[(&str, &str)]) -> Error {
 #[test]
 fn a_definition_is_reached_by_the_path_of_its_module() {
     let program = modules(
-        r#"let main : Node let main = ui::swatch { id = "a" }"#,
+        r#"main : Node let main = ui::swatch { id = "a" }"#,
         &[("ui", UI), ("theme", THEME)],
     )
     .expect("it compiles");
@@ -55,10 +55,10 @@ fn a_definition_is_reached_by_the_path_of_its_module() {
 #[test]
 fn a_module_in_a_directory_is_named_by_both() {
     let program = modules(
-        "let main : Node let main = widgets::dot::dot",
+        "main : Node let main = widgets::dot::dot",
         &[(
             "widgets::dot",
-            r#"pub let dot : Node let dot = box { id = "d", width = 1, height = 1 } []"#,
+            r#"dot : Node pub let dot = box { id = "d", width = 1, height = 1 } []"#,
         )],
     )
     .expect("it compiles");
@@ -68,10 +68,7 @@ fn a_module_in_a_directory_is_named_by_both() {
 
 #[test]
 fn a_definition_that_is_not_pub_cannot_be_reached_from_another_module() {
-    let found = refused(
-        "let main : Num let main = theme::shade",
-        &[("theme", THEME)],
-    );
+    let found = refused("main : Num let main = theme::shade", &[("theme", THEME)]);
 
     assert!(matches!(
         found.inner(),
@@ -81,7 +78,7 @@ fn a_definition_that_is_not_pub_cannot_be_reached_from_another_module() {
 
 #[test]
 fn a_name_from_another_module_needs_its_path() {
-    let found = refused("let main : Color let main = accent", &[("theme", THEME)]);
+    let found = refused("main : Color let main = accent", &[("theme", THEME)]);
 
     assert!(matches!(
         found.inner(),
@@ -91,7 +88,7 @@ fn a_name_from_another_module_needs_its_path() {
 
 #[test]
 fn a_module_nothing_defines_is_refused() {
-    let found = refused("let main : Color let main = colours::accent", &[]);
+    let found = refused("main : Color let main = colours::accent", &[]);
 
     assert!(matches!(
         found.inner(),
@@ -101,10 +98,7 @@ fn a_module_nothing_defines_is_refused() {
 
 #[test]
 fn a_path_to_something_its_module_does_not_define_is_refused() {
-    let found = refused(
-        "let main : Color let main = theme::paper",
-        &[("theme", THEME)],
-    );
+    let found = refused("main : Color let main = theme::paper", &[("theme", THEME)]);
 
     assert!(matches!(
         found.inner(),
@@ -115,13 +109,13 @@ fn a_path_to_something_its_module_does_not_define_is_refused() {
 #[test]
 fn modules_that_use_each_other_are_refused() {
     let found = refused(
-        "let main : Num let main = a::one",
+        "main : Num let main = a::one",
         &[
             (
                 "a",
-                "pub let one : Num let one = b::two pub let three : Num let three = 3",
+                "one : Num pub let one = b::two three : Num pub let three = 3",
             ),
-            ("b", "pub let two : Num let two = a::three"),
+            ("b", "two : Num pub let two = a::three"),
         ],
     );
 
@@ -134,11 +128,8 @@ fn modules_that_use_each_other_are_refused() {
 #[test]
 fn definitions_in_one_module_may_use_each_other() {
     let program = modules(
-        "let main : Num let main = a::one",
-        &[(
-            "a",
-            "pub let one : Num let one = two let two : Num let two = 2",
-        )],
+        "main : Num let main = a::one",
+        &[("a", "one : Num pub let one = two two : Num let two = 2")],
     );
 
     assert!(program.is_ok());
@@ -147,7 +138,7 @@ fn definitions_in_one_module_may_use_each_other() {
 #[test]
 fn the_same_name_in_two_modules_is_two_definitions() {
     let program = modules(
-        "let side : Num let side = 4 let main : Node let main = ui::swatch { id = \"a\", fill = #000 }",
+        "side : Num let side = 4 main : Node let main = ui::swatch { id = \"a\", fill = #000 }",
         &[("ui", UI), ("theme", THEME)],
     )
     .expect("it compiles");
@@ -162,13 +153,13 @@ fn the_same_name_in_two_modules_is_two_definitions() {
 fn a_parameter_hides_a_definition_of_the_same_name() {
     let program = modules(
         r#"
-        let side : Num
+        side : Num
         let side = 4
 
-        let square : Num -> Node
+        square : Num -> Node
         let square side = box { id = "a", width = side, height = side } []
 
-        let main : Node
+        main : Node
         let main = square 7
         "#,
         &[],
@@ -183,7 +174,7 @@ fn a_parameter_hides_a_definition_of_the_same_name() {
 
 #[test]
 fn pub_in_main_is_refused() {
-    let found = refused("pub let main : Num let main = 1", &[]);
+    let found = refused("main : Num pub let main = 1", &[]);
 
     assert!(matches!(
         found.inner(),
@@ -192,20 +183,50 @@ fn pub_in_main_is_refused() {
 }
 
 #[test]
-fn pub_on_an_equation_is_refused() {
-    let found = refused("let main : Num pub let main = 1", &[]);
+fn pub_on_a_signature_is_refused() {
+    let found = refused("pub main : Num let main = 1", &[]);
 
     assert!(matches!(
         found.inner(),
-        Error::Parse(Parse::PublicEquation { .. })
+        Error::Parse(Parse::PublicSignature { .. })
     ));
+}
+
+#[test]
+fn a_signature_written_with_let_is_refused() {
+    let found = refused("let main : Num let main = 1", &[]);
+
+    assert!(matches!(
+        found.inner(),
+        Error::Parse(Parse::LetSignature { .. })
+    ));
+}
+
+#[test]
+fn a_signature_ends_the_body_before_it() {
+    let program = modules(
+        r#"
+        main : Node
+        let main = wide 4
+
+        wide : Num -> Node
+        let wide w = box { id = "w", width = w, height = 1 } []
+        "#,
+        &[],
+    )
+    .expect("it compiles");
+
+    assert_eq!(
+        program.node("main").expect("the tree builds").style.width,
+        Some(4.0)
+    );
 }
 
 #[test]
 fn an_element_cannot_be_defined_again() {
     let found = refused(
-        "let main : Num let main = 1",
-        &[("ui", "pub let box : Num let box = 1")],
+        "main : Num let main = 1",
+        &[("ui", "box : Num pub let box = 1")],
     );
 
     assert!(matches!(
@@ -216,10 +237,7 @@ fn an_element_cannot_be_defined_again() {
 
 #[test]
 fn a_name_defined_twice_in_a_module_is_refused() {
-    let found = refused(
-        "let main : Num let main = 1 let main : Num let main = 2",
-        &[],
-    );
+    let found = refused("main : Num let main = 1 main : Num let main = 2", &[]);
 
     assert!(matches!(
         found.inner(),
@@ -230,12 +248,12 @@ fn a_name_defined_twice_in_a_module_is_refused() {
 #[test]
 fn an_error_names_the_file_it_is_in() {
     let found = refused(
-        "let main : Num let main = theme::shade",
-        &[("theme", "pub let shade : Num\nlet shade = #fff")],
+        "main : Num let main = theme::shade",
+        &[("theme", "shade : Num\npub let shade = #fff")],
     );
 
     assert_eq!(
         found.to_string(),
-        "src/theme.wig:2:13: wanted Num, found Color"
+        "src/theme.wig:2:17: wanted Num, found Color"
     );
 }

@@ -3,24 +3,24 @@
     no layout yet, and every size is a literal, because there is no arithmetic.
 ]]--
 
-pub let theme : { paper : Color, accent : Color, muted : Color }
-let theme = { paper = #ececf0, accent = #c84b31, muted = #c9c9d2 }
+theme : { paper : Color, accent : Color, muted : Color }
+pub let theme = { paper = #ececf0, accent = #c84b31, muted = #c9c9d2 }
 
-pub let panel : { id : Str, width : Num, height : Num, radius : Num = 16 } -> [Node] -> Node
-let panel { id, width, height, radius } cs =
+panel : { id : Str, width : Num, height : Num, radius : Num = 16 } -> [Node] -> Node
+pub let panel { id, width, height, radius } cs =
     box { id, width, height, radius, background = theme.paper } cs
 
-pub let swatch : { id : Str, fill : Color, at : { x : Num, y : Num } } -> Node
-let swatch { id, fill, at } =
+swatch : { id : Str, fill : Color, at : { x : Num, y : Num } } -> Node
+pub let swatch { id, fill, at } =
     box { id, at, width = 96, height = 64, radius = 12, background = fill } []
 
-pub let dot : { id : Str, fill : Color, at : { x : Num, y : Num } } -> Node
-let dot { id, fill, at } =
+dot : { id : Str, fill : Color, at : { x : Num, y : Num } } -> Node
+pub let dot { id, fill, at } =
     box { id, at, width = 10, height = 10, radius = 5, background = fill } []
 
-pub let divider : { id : Str, width : Num, at : { x : Num, y : Num } } -> Node
-let divider { id, width, at } =
+divider : { id : Str, width : Num, at : { x : Num, y : Num } } -> Node
+pub let divider { id, width, at } =
     box { id, width, at, height = 1, background = theme.muted } []
 
-pub let label : { id : Str, content : Str, at : { x : Num, y : Num } } -> Node
-let label { id, content, at } = text { id, content, at }
+label : { id : Str, content : Str, at : { x : Num, y : Num } } -> Node
+pub let label { id, content, at } = text { id, content, at }
