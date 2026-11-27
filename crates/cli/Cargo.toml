@@ -1,0 +1,20 @@
+[package]
+name = "wig-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "wig"
+path = "src/main.rs"
+
+[dependencies]
+wig-animate.workspace = true
+wig-compile.workspace = true
+wig-fmt.workspace = true
+wig-render.workspace = true
+wig-tree.workspace = true
+clap.workspace = true
+gtk.workspace = true
+gtk-layer-shell.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

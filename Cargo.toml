@@ -1,9 +1,23 @@
-[package]
-name = "wig"
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
 
-[dependencies]
+[workspace.dependencies]
+wig-animate = { path = "crates/animate" }
+wig-ast = { path = "crates/ast" }
+wig-check = { path = "crates/check" }
+wig-compile = { path = "crates/compile" }
+wig-elements = { path = "crates/elements" }
+wig-eval = { path = "crates/eval" }
+wig-fmt = { path = "crates/fmt" }
+wig-lex = { path = "crates/lex" }
+wig-parse = { path = "crates/parse" }
+wig-render = { path = "crates/render" }
+wig-tree = { path = "crates/tree" }
 clap = { version = "4.6.9", features = ["derive"] }
 gtk = "0.18"
 gtk-layer-shell = "0.8"

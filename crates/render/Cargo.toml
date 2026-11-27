@@ -1,0 +1,10 @@
+[package]
+name = "wig-render"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-tree.workspace = true
+gtk.workspace = true
+gtk-layer-shell.workspace = true
+tracing.workspace = true

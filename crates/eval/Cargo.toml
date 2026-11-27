@@ -1,0 +1,10 @@
+[package]
+name = "wig-eval"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-ast.workspace = true
+wig-elements.workspace = true
+wig-lex.workspace = true
+wig-tree.workspace = true

@@ -1,0 +1,7 @@
+[package]
+name = "wig-lex"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-tree.workspace = true

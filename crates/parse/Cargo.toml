@@ -1,0 +1,8 @@
+[package]
+name = "wig-parse"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-ast.workspace = true
+wig-lex.workspace = true

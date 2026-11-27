@@ -7,11 +7,12 @@ changes them. Every `.wig` file in this repo is formatted, and a test says so.
 
 ## Where it is built
 
-On `src/lang/`, ours, not on tree-sitter. The grammar is there to make an
+On our own lexer and parser, not on tree-sitter. The grammar exists to make an
 editor highlight wig; the toolchain should not depend on it to do a job this
 central, and a second parser is a second answer to what a program means.
 
-So the formatter is the same lexer and the same parser the compiler uses. It
+So `wig-fmt` depends on `wig-lex` and `wig-parse`, the same crates the
+compiler front end is made of, rather than carrying a reader of its own. It
 lays out the tree they produce, which means it cannot drift from the language:
 a construct the parser does not accept never reaches it, and a construct it
 cannot print does not compile either.

@@ -1,0 +1,401 @@
+use std::collections::HashMap;
+
+use crate::build::element as element_from;
+use crate::error::Error;
+use crate::value::Value;
+use wig_ast::Definition;
+use wig_ast::Expr;
+use wig_ast::Kind;
+use wig_ast::Operator;
+use wig_ast::Parameter;
+use wig_ast::Type;
+use wig_elements::ELEMENTS;
+use wig_elements::signature;
+use wig_lex::Span;
+use wig_tree::Node;
+
+pub struct Program {
+    definitions: HashMap<String, Definition>,
+}
+
+impl Program {
+    pub fn new(given: Vec<Definition>) -> Result<Self, Error> {
+        let mut definitions = HashMap::new();
+
+        for definition in given {
+            if definitions.contains_key(&definition.name) {
+                return Err(Error::Duplicate {
+                    span: definition.span,
+                    name: definition.name,
+                });
+            }
+
+            definitions.insert(definition.name.clone(), definition);
+        }
+
+        Ok(Self { definitions })
+    }
+
+    pub fn definitions(&self) -> &HashMap<String, Definition> {
+        &self.definitions
+    }
+
+    pub fn signature(&self, name: &str) -> Option<&Type> {
+        self.definitions
+            .get(name)
+            .map(|definition| &definition.signature)
+    }
+
+    pub fn names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.definitions.keys().map(String::as_str).collect();
+        names.sort_unstable();
+
+        names
+    }
+
+    pub fn node(&self, entry: &str) -> Result<Node, Error> {
+        let Some(definition) = self.definitions.get(entry) else {
+            return Err(Error::NoEntry {
+                name: entry.to_owned(),
+            });
+        };
+
+        let value = self.eval(
+            &definition.body,
+            &mut Vec::new(),
+            &mut vec![entry.to_owned()],
+        )?;
+
+        match value {
+            Value::Element(node) => Ok(node),
+            found => Err(Error::WrongType {
+                span: definition.span,
+                wanted: "a node",
+                found: found.name(),
+            }),
+        }
+    }
+
+    fn eval(
+        &self,
+        expr: &Expr,
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        match &expr.kind {
+            Kind::Number(value) => Ok(Value::Number(*value)),
+            Kind::Text(value) => Ok(Value::Text(value.clone())),
+            Kind::Colour(value) => Ok(Value::Colour(*value)),
+            Kind::Name(name) => self.name(name, expr.span, locals, running),
+            Kind::Record(fields) => {
+                let mut out = Vec::with_capacity(fields.len());
+
+                for (name, value) in fields {
+                    out.push((name.clone(), self.eval(value, locals, running)?));
+                }
+
+                Ok(Value::Record(out))
+            }
+            Kind::List(items) => Ok(Value::List(self.each(items, locals, running)?)),
+            Kind::Let { name, value, body } => {
+                let value = self.eval(value, locals, running)?;
+                locals.push((name.clone(), value));
+                let result = self.eval(body, locals, running);
+                locals.pop();
+
+                result
+            }
+            Kind::Field { record, name } => self.field(record, name, expr.span, locals, running),
+            Kind::Apply { .. } => {
+                let mut arguments = Vec::new();
+                let function = spine(expr, &mut arguments);
+
+                self.call(function, &arguments, expr.span, locals, running)
+            }
+            Kind::Binary {
+                operator,
+                left,
+                right,
+            } => {
+                let left = self.number(left, locals, running)?;
+                let right = self.number(right, locals, running)?;
+
+                if *operator == Operator::Divide && right == 0.0 {
+                    return Err(Error::DivideByZero { span: expr.span });
+                }
+
+                Ok(Value::Number(operator.apply(left, right)))
+            }
+            Kind::Negate(inner) => Ok(Value::Number(-self.number(inner, locals, running)?)),
+        }
+    }
+
+    fn number(
+        &self,
+        expr: &Expr,
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<f64, Error> {
+        match self.eval(expr, locals, running)? {
+            Value::Number(number) => Ok(number),
+            found => Err(Error::WrongType {
+                span: expr.span,
+                wanted: "a number",
+                found: found.name(),
+            }),
+        }
+    }
+
+    fn each(
+        &self,
+        items: &[Expr],
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<Vec<Value>, Error> {
+        items
+            .iter()
+            .map(|item| self.eval(item, locals, running))
+            .collect()
+    }
+
+    fn field(
+        &self,
+        record: &Expr,
+        name: &str,
+        span: Span,
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        let found = self.eval(record, locals, running)?;
+
+        let Value::Record(fields) = found else {
+            return Err(Error::WrongType {
+                span,
+                wanted: "a record",
+                found: found.name(),
+            });
+        };
+
+        match fields.into_iter().find(|(field, _)| field == name) {
+            Some((_, value)) => Ok(value),
+            None => Err(Error::MissingArgument {
+                span,
+                field: name.to_owned(),
+            }),
+        }
+    }
+
+    fn name(
+        &self,
+        name: &str,
+        span: Span,
+        locals: &mut [(String, Value)],
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        if let Some((_, value)) = locals.iter().rev().find(|(bound, _)| bound == name) {
+            return Ok(value.clone());
+        }
+
+        if ELEMENTS.contains(&name) {
+            return Ok(Value::Function(name.to_owned()));
+        }
+
+        let Some(definition) = self.definitions.get(name) else {
+            return Err(Error::Unknown {
+                span,
+                name: name.to_owned(),
+            });
+        };
+
+        if !definition.parameters.is_empty() {
+            return Ok(Value::Function(name.to_owned()));
+        }
+
+        if running.iter().any(|started| started == name) {
+            return Err(Error::Cycle {
+                name: name.to_owned(),
+            });
+        }
+
+        running.push(name.to_owned());
+        let value = self.eval(&definition.body, &mut Vec::new(), running);
+        running.pop();
+
+        value
+    }
+
+    fn call(
+        &self,
+        function: &Expr,
+        arguments: &[&Expr],
+        span: Span,
+        locals: &mut Vec<(String, Value)>,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        let Value::Function(name) = self.eval(function, locals, running)? else {
+            return Err(Error::NotCallable { span });
+        };
+
+        let values = arguments
+            .iter()
+            .map(|argument| self.eval(argument, locals, running))
+            .collect::<Result<Vec<Value>, Error>>()?;
+
+        if let Some(found) = ELEMENTS.iter().find(|element| **element == name) {
+            return self.element(found, values, span, running);
+        }
+
+        let Some(definition) = self.definitions.get(&name) else {
+            return Err(Error::Unknown { span, name });
+        };
+
+        if definition.parameters.len() != values.len() {
+            return Err(Error::Arity {
+                span,
+                name,
+                wanted: definition.parameters.len(),
+                found: values.len(),
+            });
+        }
+
+        if running.contains(&name) {
+            return Err(Error::Cycle { name });
+        }
+
+        let mut inner = Vec::new();
+        let declared = definition.signature.arguments();
+
+        for (at, (parameter, value)) in definition.parameters.iter().zip(values).enumerate() {
+            let value = match declared.get(at) {
+                Some(of) => self.complete(value, of, running)?,
+                None => value,
+            };
+
+            bind(parameter, value, span, &mut inner)?;
+        }
+
+        running.push(name);
+        let value = self.eval(&definition.body, &mut inner, running);
+        running.pop();
+
+        value
+    }
+
+    fn complete(
+        &self,
+        value: Value,
+        declared: &Type,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        let Type::Record(fields) = declared else {
+            return Ok(value);
+        };
+
+        let mut given = match value {
+            Value::Record(given) => given,
+            found => return Ok(found),
+        };
+
+        for field in fields {
+            let Some(default) = &field.default else {
+                continue;
+            };
+
+            if given.iter().any(|(name, _)| *name == field.name) {
+                continue;
+            }
+
+            let value = self.eval(default, &mut Vec::new(), running)?;
+            given.push((field.name.clone(), value));
+        }
+
+        Ok(Value::Record(given))
+    }
+
+    fn element(
+        &self,
+        element: &'static str,
+        mut values: Vec<Value>,
+        span: Span,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        let Some(Type::Function(attributes, _)) = signature(element) else {
+            return Err(Error::Unknown {
+                span,
+                name: element.to_owned(),
+            });
+        };
+
+        if values.is_empty() || values.len() > 2 {
+            return Err(Error::Arity {
+                span,
+                name: element.to_owned(),
+                wanted: 1,
+                found: values.len(),
+            });
+        }
+
+        let given = self.complete(values.remove(0), &attributes, running)?;
+        let children = (!values.is_empty()).then(|| values.remove(0));
+
+        match given {
+            Value::Record(fields) => Ok(Value::Element(element_from(
+                element, fields, children, span,
+            )?)),
+            found => Err(Error::WrongType {
+                span,
+                wanted: "a record",
+                found: found.name(),
+            }),
+        }
+    }
+}
+
+fn spine<'a>(expr: &'a Expr, arguments: &mut Vec<&'a Expr>) -> &'a Expr {
+    match &expr.kind {
+        Kind::Apply { function, argument } => {
+            let head = spine(function, arguments);
+            arguments.push(argument);
+
+            head
+        }
+        _ => expr,
+    }
+}
+
+fn bind(
+    parameter: &Parameter,
+    value: Value,
+    span: Span,
+    out: &mut Vec<(String, Value)>,
+) -> Result<(), Error> {
+    let fields = match parameter {
+        Parameter::Name(name) => {
+            out.push((name.clone(), value));
+
+            return Ok(());
+        }
+        Parameter::Fields(fields) => fields,
+    };
+
+    let Value::Record(given) = value else {
+        return Err(Error::WrongType {
+            span,
+            wanted: "a record",
+            found: value.name(),
+        });
+    };
+
+    for field in fields {
+        let Some((_, value)) = given.iter().find(|(name, _)| name == field) else {
+            return Err(Error::MissingArgument {
+                span,
+                field: field.clone(),
+            });
+        };
+
+        out.push((field.clone(), value.clone()));
+    }
+
+    Ok(())
+}
