@@ -12,6 +12,7 @@ wig load bar / wig unload bar           a stored widget, shown or closed
 wig list                                what is stored, and what is loaded
 wig render --svg card.svg               a project or one file, drawn once
 wig fmt                                 the project you are in, formatted
+wig lsp                                 the language server an editor starts
 ```
 
 Loaded widgets belong to the running daemon: a restart starts empty.
@@ -65,6 +66,7 @@ ones before it:
 | `wig-gtk` | a tree to a GTK window, and to a PNG |
 | `wig-daemon` | the runtime: a socket, and a window per loaded widget |
 | `wig-compare` | the two backends against each other, pixel by pixel |
+| `wig-lsp` | the language server: types on hover, definitions, uses, errors, formatting |
 | `wig-cli` | the `wig` binary |
 
 ## Working on it
@@ -73,8 +75,15 @@ ones before it:
 git config core.hooksPath .githooks   # refuses unformatted code and clippy lints
 cargo test --workspace
 (cd components && cargo run -p wig-cli -- fmt)
-tree-sitter-wig/install.sh            # the parser and queries, for neovim
+tree-sitter-wig/install.sh            # the parser, queries and language server, for neovim
+cargo install --path crates/wig-cli   # puts wig on the PATH, which the language server needs
 ```
+
+The language server answers hover with a type, goes to a definition, finds
+the uses of one, reports the first error in the project as it is typed, and
+formats a file. Neovim starts it for any `.wig` file under a `wig.toml`. It
+keeps answering from the last version of the project that compiled while the
+current one does not.
 
 `cargo test -p wig-check` does not build GTK, and neither does
 `cargo test -p wig-svg`: only `wig-gtk`, `wig-compare` and the binary

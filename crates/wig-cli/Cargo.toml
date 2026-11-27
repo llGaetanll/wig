@@ -17,6 +17,7 @@ wig-fmt.workspace = true
 wig-compare.workspace = true
 wig-gtk.workspace = true
 wig-ir.workspace = true
+wig-lsp.workspace = true
 wig-project.workspace = true
 wig-svg.workspace = true
 wig-tree.workspace = true

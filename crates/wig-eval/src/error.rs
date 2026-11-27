@@ -58,6 +58,22 @@ pub enum Error {
 }
 
 impl Error {
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::In { err, .. } => err.span(),
+            Self::Duplicate { span, .. }
+            | Self::Unknown { span, .. }
+            | Self::NotCallable { span }
+            | Self::WrongType { span, .. }
+            | Self::UnknownField { span, .. }
+            | Self::MissingField { span, .. }
+            | Self::MissingArgument { span, .. }
+            | Self::Arity { span, .. }
+            | Self::DivideByZero { span } => Some(*span),
+            Self::Cycle { .. } | Self::NoEntry { .. } => None,
+        }
+    }
+
     pub fn inner(&self) -> &Self {
         match self {
             Self::In { err, .. } => err.inner(),

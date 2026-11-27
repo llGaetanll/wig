@@ -13,6 +13,18 @@ pub enum Error {
     BadNumber { span: Span, found: String },
 }
 
+impl Error {
+    pub fn span(&self) -> Span {
+        match self {
+            Self::UnknownCharacter { span, .. }
+            | Self::UnterminatedText { span }
+            | Self::UnterminatedComment { span }
+            | Self::BadColour { span, .. }
+            | Self::BadNumber { span, .. } => *span,
+        }
+    }
+}
+
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {

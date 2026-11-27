@@ -25,7 +25,9 @@ use wig_project::read;
 const FRAMES: usize = 11;
 
 fn main() {
-    tracing_subscriber::fmt().init();
+    tracing_subscriber::fmt()
+        .with_writer(std::io::stderr)
+        .init();
 
     match Args::parse().command {
         Command::New { path } => widget::new(&path),
@@ -34,6 +36,7 @@ fn main() {
         Command::List => widget::list(),
         Command::Load { name } => widget::load(&name),
         Command::Unload { name } => widget::unload(&name),
+        Command::Lsp => std::process::exit(wig_lsp::RuntimeServer::run()),
         Command::Fmt { check } => format::format(check),
         Command::Render { path, entry, svg } => render(&path, &entry, svg.as_deref()),
         Command::Svg { path } => SvgBackend::new(path).render(&opening().sample(0.0)),

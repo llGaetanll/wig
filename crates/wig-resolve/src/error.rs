@@ -41,6 +41,21 @@ pub enum Error {
     },
 }
 
+impl Error {
+    pub fn span(&self) -> Option<Span> {
+        match self {
+            Self::Unknown { span, .. }
+            | Self::NoModule { span, .. }
+            | Self::Undefined { span, .. }
+            | Self::Private { span, .. }
+            | Self::Duplicate { span, .. }
+            | Self::Element { span, .. }
+            | Self::PublicInRoot { span, .. } => Some(*span),
+            Self::Cycle { .. } => None,
+        }
+    }
+}
+
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {

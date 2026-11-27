@@ -20,6 +20,7 @@ wig-fmt = { path = "crates/wig-fmt" }
 wig-gtk = { path = "crates/wig-gtk" }
 wig-ir = { path = "crates/wig-ir" }
 wig-lex = { path = "crates/wig-lex" }
+wig-lsp = { path = "crates/wig-lsp" }
 wig-parse = { path = "crates/wig-parse" }
 wig-project = { path = "crates/wig-project" }
 wig-resolve = { path = "crates/wig-resolve" }
@@ -29,6 +30,8 @@ async-channel = "2.5.0"
 clap = { version = "4.6.9", features = ["derive"] }
 gtk = "0.18"
 gtk-layer-shell = "0.8"
+lsp-server = "0.10.0"
+lsp-types = "0.97.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 toml = "1.2.3"

@@ -11,4 +11,5 @@ pub use crate::project::MAIN;
 pub use crate::project::MANIFEST;
 pub use crate::project::Project;
 pub use crate::project::SOURCES;
+pub use crate::project::module;
 pub use crate::project::read;

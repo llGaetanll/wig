@@ -29,6 +29,18 @@ pub enum Error {
     },
 }
 
+impl Error {
+    pub fn span(&self) -> Span {
+        match self {
+            Self::Unexpected { span, .. }
+            | Self::UnexpectedEnd { span, .. }
+            | Self::NoEquation { span, .. }
+            | Self::PublicSignature { span, .. }
+            | Self::LetSignature { span, .. } => *span,
+        }
+    }
+}
+
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {

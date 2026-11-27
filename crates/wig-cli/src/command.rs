@@ -19,6 +19,8 @@ pub enum Command {
     Load { name: String },
     /// Close a loaded widget
     Unload { name: String },
+    /// Serve the language server protocol on stdin and stdout
+    Lsp,
     /// Format the project the current directory is in
     Fmt {
         /// Report unformatted files without writing them, failing if any

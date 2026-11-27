@@ -2,6 +2,8 @@ use std::fmt::Display;
 use std::fmt::Formatter;
 use std::fmt::Result;
 
+use wig_lex::Span;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
     In { path: String, err: Box<Error> },
@@ -17,6 +19,36 @@ impl Error {
         Self::In {
             path: path.to_owned(),
             err: Box::new(self),
+        }
+    }
+
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            Self::In { path, .. } => Some(path),
+            _ => None,
+        }
+    }
+
+    pub fn span(&self) -> Option<Span> {
+        match self.inner() {
+            Self::In { .. } => None,
+            Self::Lex(err) => Some(err.span()),
+            Self::Parse(err) => Some(err.span()),
+            Self::Resolve(err) => err.span(),
+            Self::Check(err) => Some(err.span()),
+            Self::Eval(err) => err.span(),
+        }
+    }
+
+    pub fn message(&self) -> String {
+        let written = self.inner().to_string();
+
+        match self.span() {
+            Some(span) => written
+                .strip_prefix(&format!("{span}: "))
+                .unwrap_or(&written)
+                .to_owned(),
+            None => written,
         }
     }
 

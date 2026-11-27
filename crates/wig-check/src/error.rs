@@ -44,6 +44,21 @@ pub enum Error {
     },
 }
 
+impl Error {
+    pub fn span(&self) -> Span {
+        match self {
+            Self::Mismatch { span, .. }
+            | Self::UnknownType { span, .. }
+            | Self::Unknown { span, .. }
+            | Self::ExtraField { span, .. }
+            | Self::MissingArgument { span, .. }
+            | Self::Arity { span, .. }
+            | Self::Recursive { span }
+            | Self::Entry { span, .. } => *span,
+        }
+    }
+}
+
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
