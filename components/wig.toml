@@ -1,0 +1,7 @@
+[project]
+name = "components"
+
+[format]
+indent = 4
+tabs = false
+width = 79

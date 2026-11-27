@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::path::PathBuf;
 
 use tracing::error;
 use tracing::info;
@@ -9,14 +8,15 @@ use wig_daemon::Response;
 use wig_ir::Ir;
 use wig_ir::Store;
 
-use crate::source::source;
+use crate::manifest::Manifest;
+use crate::metadata::Metadata;
+use crate::project::ENTRY;
+use crate::project::MAIN;
+use crate::project::MANIFEST;
+use crate::project::Project;
+use crate::project::SOURCES;
 
-const ENTRY: &str = "main";
-const MANIFEST: &str = "wig.toml";
-
-const SETTINGS: &str = "indent = 4\ntabs = false\nwidth = 79\n";
-
-const MAIN: &str = r#"let main :: Node
+const HELLO: &str = r#"let main :: Node
 let main =
     box {
         id = "root",
@@ -27,47 +27,50 @@ let main =
     } [text { id = "title", content = "hello", at = { x = 16, y = 32 } }]
 "#;
 
-pub fn new(name: &str) {
-    let root = Path::new(name);
-
-    if root.exists() {
-        error!(path = %root.display(), "already exists");
+pub fn new(path: &Path) {
+    if path.exists() {
+        error!(path = %path.display(), "already exists");
         return;
     }
 
-    let written = std::fs::create_dir_all(root)
-        .and_then(|()| std::fs::write(root.join(MANIFEST), SETTINGS))
-        .and_then(|()| std::fs::write(root.join("main.wig"), MAIN));
+    let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+        error!(path = %path.display(), "the path does not end in a usable name");
+        return;
+    };
+
+    if !Metadata::valid(name) {
+        error!(name, "not a project name: use letters, digits, - and _");
+        return;
+    }
+
+    let sources = path.join(SOURCES);
+    let manifest = Manifest::text(name, wig_fmt::Settings::default());
+    let written = std::fs::create_dir_all(&sources)
+        .and_then(|()| std::fs::write(path.join(MANIFEST), manifest))
+        .and_then(|()| std::fs::write(sources.join(MAIN), HELLO));
 
     match written {
-        Ok(()) => info!(path = %root.display(), "created"),
-        Err(err) => error!(%err, path = %root.display(), "not created"),
+        Ok(()) => info!(name, path = %path.display(), "created"),
+        Err(err) => error!(%err, path = %path.display(), "not created"),
     }
 }
 
 pub fn build(path: &Path) {
-    let Some(root) = project(path) else {
-        error!(path = %path.display(), "no {MANIFEST} here or above");
-        return;
-    };
-
-    let Some(name) = root.file_name().and_then(|name| name.to_str()) else {
-        error!(path = %root.display(), "the project directory has no usable name");
-        return;
-    };
-
-    let source = match source(&root) {
-        Ok(source) => source,
+    let project = match Project::find(path) {
+        Ok(project) => project,
         Err(err) => {
-            error!(%err, path = %root.display(), "no wig source read");
+            error!(%err, "no project");
             return;
         }
     };
 
-    if source.trim().is_empty() {
-        error!(path = %root.display(), "the project has no .wig files");
-        return;
-    }
+    let source = match project.source() {
+        Ok(source) => source,
+        Err(err) => {
+            error!(%err, "no wig source read");
+            return;
+        }
+    };
 
     let program = match wig_compile::compile(&source) {
         Ok(program) => program,
@@ -77,6 +80,11 @@ pub fn build(path: &Path) {
         }
     };
 
+    if let Err(err) = project.check_entry() {
+        error!(%err, "no entry point");
+        return;
+    }
+
     if let Err(err) = program.node(ENTRY) {
         error!(%err, entry = ENTRY, "no tree built");
         return;
@@ -85,7 +93,8 @@ pub fn build(path: &Path) {
     let mut definitions: Vec<_> = program.definitions().values().cloned().collect();
     definitions.sort_by(|left, right| left.name.cmp(&right.name));
 
-    let ir = Ir::new(name.to_owned(), ENTRY.to_owned(), definitions);
+    let name = project.name().to_owned();
+    let ir = Ir::new(name.clone(), ENTRY.to_owned(), definitions);
 
     match Store::user().and_then(|store| store.put(&ir)) {
         Ok(path) => info!(name, path = %path.display(), "built"),
@@ -148,19 +157,4 @@ fn ask(request: &Request) {
         Ok(_) => info!(?request, "done"),
         Err(err) => error!(%err, "not sent"),
     }
-}
-
-fn project(path: &Path) -> Option<PathBuf> {
-    let start = std::fs::canonicalize(path).ok()?;
-    let mut at = Some(start.as_path());
-
-    while let Some(directory) = at {
-        if directory.join(MANIFEST).is_file() {
-            return Some(directory.to_owned());
-        }
-
-        at = directory.parent();
-    }
-
-    None
 }

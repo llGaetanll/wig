@@ -7,8 +7,8 @@ use wig_eval::Error as Eval;
 use wig_parse::Error as Parse;
 use wig_tree::Element;
 
-const UI: &str = include_str!("../../../components/ui.wig");
-const DEMO: &str = include_str!("../../../components/demo.wig");
+const UI: &str = include_str!("../../../components/src/ui.wig");
+const MAIN: &str = include_str!("../../../components/src/main.wig");
 const CARD: &str = include_str!("../../../examples/card.wig");
 
 fn parse(source: &str) -> Program {
@@ -516,7 +516,7 @@ fn a_definition_in_terms_of_itself_is_refused() {
 
 #[test]
 fn the_component_library_builds_the_demo_screen() {
-    let program = parse(&format!("{UI}\n{DEMO}"));
+    let program = parse(&format!("{UI}\n{MAIN}"));
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.id, "card");

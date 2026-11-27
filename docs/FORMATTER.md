@@ -2,8 +2,9 @@
 
 Nothing in the grammar depends on whitespace, so every arrangement of a wig
 program means the same thing and exactly one of them should be written down.
-`wig fmt <path>` says which files would change; `wig fmt <path> --write`
-changes them. Every `.wig` file in this repo is formatted, and a test says so.
+`wig fmt`, run inside a project, formats its files in place; `wig fmt --check`
+only says which would change, and fails if any would. Every `.wig` file in
+this repo is formatted, and a test says so.
 
 ## Where it is built
 
@@ -36,10 +37,11 @@ that is what punning is for.
 
 ## What it decides
 
-Settings live in `wig.toml`, found by walking up from the file being
-formatted. The defaults are the repo's own:
+Settings live in the `[format]` section of the project's `wig.toml`. The
+defaults are the repo's own:
 
 ```toml
+[format]
 indent = 4
 tabs = false
 width = 79

@@ -4,7 +4,6 @@ use std::fmt::Result;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
-    BadSettings { path: String, reason: String },
     Lex(wig_lex::Error),
     Parse(wig_parse::Error),
 }
@@ -12,7 +11,6 @@ pub enum Error {
 impl Display for Error {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         match self {
-            Self::BadSettings { path, reason } => write!(f, "{path}: {reason}"),
             Self::Lex(err) => write!(f, "{err}"),
             Self::Parse(err) => write!(f, "{err}"),
         }

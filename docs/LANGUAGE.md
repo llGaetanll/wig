@@ -154,8 +154,8 @@ writing anything into the neovim config.
 `components/` is the library, written in wig. It is thin, and each thing it
 cannot do is a language feature:
 
-- **Imports.** A file cannot use another file's definitions, which is why a
-  directory is concatenated. This is the one that hurts now.
+- **Imports.** A file cannot use another file's definitions, which is why every
+  file in a project's `src/` is concatenated. This is the one that hurts now.
 - **Type aliases.** `{ x :: Num, y :: Num }` is written out at every
   signature that takes a position.
 - **Layout.** Every child is placed by hand, so components take an `at` that a

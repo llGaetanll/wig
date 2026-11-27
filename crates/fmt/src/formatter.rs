@@ -254,8 +254,8 @@ mod tests {
     use crate::settings::Settings;
     use wig_compile::compile;
 
-    const UI: &str = include_str!("../../../components/ui.wig");
-    const DEMO: &str = include_str!("../../../components/demo.wig");
+    const UI: &str = include_str!("../../../components/src/ui.wig");
+    const MAIN: &str = include_str!("../../../components/src/main.wig");
     const CARD: &str = include_str!("../../../examples/card.wig");
 
     fn format(source: &str) -> String {
@@ -271,21 +271,21 @@ mod tests {
 
     #[test]
     fn every_wig_file_in_the_repo_is_already_formatted() {
-        for source in [UI, DEMO, CARD] {
+        for source in [UI, MAIN, CARD] {
             assert_eq!(format(source), source);
         }
     }
 
     #[test]
     fn formatting_is_idempotent() {
-        let once = format(&format!("{UI}\n{DEMO}"));
+        let once = format(&format!("{UI}\n{MAIN}"));
 
         assert_eq!(format(&once), once);
     }
 
     #[test]
     fn formatting_does_not_change_the_tree() {
-        let source = format!("{UI}\n{DEMO}");
+        let source = format!("{UI}\n{MAIN}");
         let before = compile(&source).expect("it compiles");
         let after = compile(&format(&source)).expect("it compiles");
 

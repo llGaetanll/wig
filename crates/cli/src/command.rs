@@ -5,7 +5,7 @@ use clap::Subcommand;
 #[derive(Subcommand)]
 pub enum Command {
     /// Start a widget project in a new directory
-    New { name: String },
+    New { path: PathBuf },
     /// Compile a project and add it to the widgets available to load
     Build {
         #[arg(default_value = ".")]
@@ -19,14 +19,15 @@ pub enum Command {
     Load { name: String },
     /// Close a loaded widget
     Unload { name: String },
-    /// Format wig sources
+    /// Format the project the current directory is in
     Fmt {
-        path: PathBuf,
+        /// Report unformatted files without writing them, failing if any
         #[arg(long)]
-        write: bool,
+        check: bool,
     },
-    /// Compile and draw sources once, without the daemon
+    /// Compile and draw a project, or a single file, once without the daemon
     Render {
+        #[arg(default_value = ".")]
         path: PathBuf,
         #[arg(long, default_value = "main")]
         entry: String,

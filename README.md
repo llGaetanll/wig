@@ -5,16 +5,39 @@ that read it. `docs/LANGUAGE.md` is what the language is;
 `docs/FORMATTER.md` is how it is written down.
 
 ```
-wig new bar                             a project: wig.toml and main.wig
-wig build bar                           compiled, and stored as a widget
+wig new bar                             a project: wig.toml and src/main.wig
+wig build                               the project you are in, stored as a widget
 wig daemon                              the runtime widgets are drawn by
 wig load bar / wig unload bar           a stored widget, shown or closed
 wig list                                what is stored, and what is loaded
-wig render components --svg card.svg    a tree, drawn once
-wig fmt components --write              the same files, formatted
+wig render --svg card.svg               a project or one file, drawn once
+wig fmt                                 the project you are in, formatted
 ```
 
 Loaded widgets belong to the running daemon: a restart starts empty.
+
+## A project
+
+```
+bar/
+  wig.toml        [project] name, and [format] for wig fmt
+  src/main.wig    where main is defined: the widget's entry point
+```
+
+```toml
+[project]
+name = "bar"
+
+[format]
+indent = 4
+tabs = false
+width = 79
+```
+
+The name is what the widget is stored and loaded as, so it is letters,
+digits, `-` and `_`. `[format]` may be left out for the defaults. Every
+`.wig` file in `src/` is compiled together until there are modules, but
+`main` must be defined in `main.wig`.
 
 ## The crates
 
@@ -46,7 +69,7 @@ ones before it:
 ```
 git config core.hooksPath .githooks   # refuses unformatted code and clippy lints
 cargo test --workspace
-cargo run -p wig-cli -- fmt components
+(cd components && cargo run -p wig-cli -- fmt)
 tree-sitter-wig/install.sh            # the parser and queries, for neovim
 ```
 
