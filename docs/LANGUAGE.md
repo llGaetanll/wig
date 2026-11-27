@@ -117,13 +117,12 @@ be empty, and a field that has a default when it is left out. Elements want
 the third. A `Str` that might be nothing wants the second, which an `Option`
 would do if anything needed one yet. The first, nothing needs.
 
-`box` and `text` are the one place the checker has a rule of its own, because
-their attribute records vary from call to call and their defaults live in
-Rust. The attributes each element takes are declared in
-`crates/wig-elements`, and a call's record is checked field by field
-against them. Writing those
-signatures in wig instead, with defaults, is what would retire the rule and
-make an element an ordinary function again.
+`box` and `text` have ordinary signatures, with defaults, and the checker
+judges a call to one exactly as it judges a call to anything else. The
+signatures are declared in Rust, in `crates/wig-elements`, because what an
+element does with its record is building a `Node`, which nothing written in
+wig can do. Only the evaluator treats them differently, and only at the end:
+the record it is handed becomes a node rather than a body to run.
 
 Every definition is checked before a program runs. The checker is
 monomorphic and bidirectional: it checks a body against the type its
