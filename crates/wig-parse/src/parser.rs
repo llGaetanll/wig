@@ -31,7 +31,7 @@ impl Parser {
             self.expect(&Token::Let)?;
             let name = self.name()?;
 
-            if self.eat(&Token::DoubleColon) {
+            if self.eat(&Token::Colon) {
                 let signature = self.type_expression()?;
 
                 if let Some((earlier, _, span)) = declared {
@@ -124,7 +124,7 @@ impl Parser {
 
         while !self.eat(&Token::CloseBrace) {
             let name = self.name()?;
-            self.expect(&Token::DoubleColon)?;
+            self.expect(&Token::Colon)?;
             let of = self.type_expression()?;
 
             let default = if self.eat(&Token::Equals) {
@@ -480,7 +480,7 @@ mod tests {
 
     #[test]
     fn a_span_reaches_the_end_of_what_it_covers() {
-        let source = "let main :: Node\nlet main = box { id = \"root\" } []";
+        let source = "let main : Node\nlet main = box { id = \"root\" } []";
         let tokens = Lexer::new(source).tokens().expect("the source lexes");
         let definitions = Parser::new(tokens).definitions().expect("it parses");
         let span = definitions[0].span;

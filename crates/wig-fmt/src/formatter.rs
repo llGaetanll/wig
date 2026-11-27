@@ -94,7 +94,7 @@ impl Formatter {
 
     fn definition(&self, definition: &Definition) -> Vec<String> {
         let mut out = vec![format!(
-            "let {} :: {}",
+            "let {} : {}",
             definition.name, definition.signature
         )];
 
@@ -328,20 +328,20 @@ mod tests {
 
     #[test]
     fn parentheses_the_meaning_depends_on_are_kept() {
-        assert!(format("let main :: Num\nlet main = (2 + 3) * 4\n").contains("(2 + 3) * 4"));
-        assert!(format("let main :: Num\nlet main = 10 - (3 - 2)\n").contains("10 - (3 - 2)"));
-        assert!(format("let main :: Num\nlet main = half (half 8)\n").contains("half (half 8)"));
+        assert!(format("let main : Num\nlet main = (2 + 3) * 4\n").contains("(2 + 3) * 4"));
+        assert!(format("let main : Num\nlet main = 10 - (3 - 2)\n").contains("10 - (3 - 2)"));
+        assert!(format("let main : Num\nlet main = half (half 8)\n").contains("half (half 8)"));
     }
 
     #[test]
     fn parentheses_that_change_nothing_are_dropped() {
-        assert!(format("let main :: Num\nlet main = (2 + 3)\n").contains("= 2 + 3\n"));
-        assert!(format("let main :: Num\nlet main = 2 + (3 * 4)\n").contains("= 2 + 3 * 4\n"));
+        assert!(format("let main : Num\nlet main = (2 + 3)\n").contains("= 2 + 3\n"));
+        assert!(format("let main : Num\nlet main = 2 + (3 * 4)\n").contains("= 2 + 3 * 4\n"));
     }
 
     #[test]
     fn a_field_is_written_punned_either_way_it_came_in() {
-        let source = "let main :: Node\nlet main = box { id = id, width }\n";
+        let source = "let main : Node\nlet main = box { id = id, width }\n";
 
         assert!(format(source).contains("box { id, width }"));
     }
@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn a_record_too_long_for_one_line_takes_one_field_per_line() {
         let source = concat!(
-            "let main :: Node\n",
+            "let main : Node\n",
             "let main = box { id = \"a_rather_long_identifier_indeed\", ",
             "width = 320, height = 200, radius = 16 } []\n"
         );
@@ -357,7 +357,7 @@ mod tests {
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "let main :: Node",
+                "let main : Node",
                 "let main =",
                 "    box {",
                 "        id = \"a_rather_long_identifier_indeed\",",
@@ -372,12 +372,12 @@ mod tests {
     #[test]
     fn a_list_puts_every_item_on_its_own_line() {
         let source =
-            "let main :: Node\nlet main = box { id = \"a\", width = 1, height = 1 } [b, c]\n";
+            "let main : Node\nlet main = box { id = \"a\", width = 1, height = 1 } [b, c]\n";
 
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "let main :: Node",
+                "let main : Node",
                 "let main =",
                 "    box { id = \"a\", width = 1, height = 1 } [",
                 "        b,",
@@ -389,19 +389,19 @@ mod tests {
 
     #[test]
     fn an_empty_list_stays_on_its_line() {
-        let source = "let main :: Node\nlet main = box { id = \"a\", width = 1, height = 1 } []\n";
+        let source = "let main : Node\nlet main = box { id = \"a\", width = 1, height = 1 } []\n";
 
         assert_eq!(format(source), source);
     }
 
     #[test]
     fn a_list_bound_by_let_breaks_before_the_in() {
-        let source = "let main :: Node\nlet main = let cs = [a] in panel cs\n";
+        let source = "let main : Node\nlet main = let cs = [a] in panel cs\n";
 
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "let main :: Node",
+                "let main : Node",
                 "let main =",
                 "    let cs = [",
                 "        a",
@@ -413,12 +413,12 @@ mod tests {
 
     #[test]
     fn an_argument_that_breaks_keeps_its_parentheses() {
-        let source = "let main :: Node\nlet main = outer (inner [a])\n";
+        let source = "let main : Node\nlet main = outer (inner [a])\n";
 
         assert_eq!(
             format(source).lines().collect::<Vec<&str>>(),
             vec![
-                "let main :: Node",
+                "let main : Node",
                 "let main =",
                 "    outer (inner [",
                 "        a",
@@ -429,7 +429,7 @@ mod tests {
 
     #[test]
     fn a_comment_keeps_its_place() {
-        let source = "-- leading\nlet main :: Num\nlet main = 1 -- trailing\n";
+        let source = "-- leading\nlet main : Num\nlet main = 1 -- trailing\n";
 
         assert_eq!(format(source), source);
     }
@@ -437,7 +437,7 @@ mod tests {
     #[test]
     fn a_signature_is_never_broken_across_lines() {
         let source = concat!(
-            "let tile :: { id :: Str, width :: Num, height :: Num, radius :: Num = 16 } -> Node\n",
+            "let tile : { id : Str, width : Num, height : Num, radius : Num = 16 } -> Node\n",
             "let tile { id, width, height, radius } = text { id, content = id }\n"
         );
 
@@ -446,7 +446,7 @@ mod tests {
 
     #[test]
     fn the_settings_say_how_wide_and_how_deep() {
-        let source = "let main :: Node\nlet main = box { id = \"root\", width = 1 } []\n";
+        let source = "let main : Node\nlet main = box { id = \"root\", width = 1 } []\n";
 
         let narrow = Settings {
             indent: 2,

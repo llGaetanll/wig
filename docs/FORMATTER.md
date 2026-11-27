@@ -47,8 +47,8 @@ tabs = false
 width = 79
 ```
 
-**A signature is one line**, however long it gets. Three of the library's
-signatures are wider than the width because of it. A type broken across lines
+**A signature is one line**, however long it gets. One of the library's
+signatures is wider than the width because of it. A type broken across lines
 reads worse than a long one, and the real answer to a long signature is a type
 alias, which the language does not have yet.
 
@@ -79,7 +79,7 @@ shows up as a ten-line diff. This is the thing that just bit the demo.
 can be reordered without touching its last line, but the formatter normalises
 it away, because it is choosing the one spelling.
 
-**A signature stays with its equation.** No blank line between `let swatch ::`
+**A signature stays with its equation.** No blank line between `let swatch :`
 and `let swatch { .. } =`, ever, and at most one blank line between
 definitions. When a signature does not fit, the type moves to its own line
 indented one level, which is what `components/ui.wig` does now.

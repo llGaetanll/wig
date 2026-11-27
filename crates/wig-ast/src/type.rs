@@ -29,7 +29,7 @@ impl std::fmt::Display for Type {
                     };
                     let comma = if at + 1 == fields.len() { "" } else { "," };
 
-                    write!(f, "{} :: {}{default}{comma} ", field.name, field.of)?;
+                    write!(f, "{} : {}{default}{comma} ", field.name, field.of)?;
                 }
 
                 write!(f, "}}")

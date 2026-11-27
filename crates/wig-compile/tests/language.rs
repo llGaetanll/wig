@@ -29,14 +29,14 @@ fn refuse(source: &str) -> Error {
 fn builds_a_tree_from_a_signature_a_component_and_children() {
     let program = parse(
         r#"
-        let accent :: Color
+        let accent : Color
         let accent = #c84b31
 
-        let swatch :: Str -> Color -> Node
+        let swatch : Str -> Color -> Node
         let swatch id fill =
             box { id, background = fill, width = 96, height = 64, at = { x = 4, y = 8 } } []
 
-        let main :: Node
+        let main : Node
         let main =
             box { id = "root", width = 320, height = 200 } [
                 swatch "swatch" accent,
@@ -63,7 +63,7 @@ fn builds_a_tree_from_a_signature_a_component_and_children() {
 fn a_binding_holds_for_the_body_that_follows_it() {
     let program = parse(
         r#"
-        let main :: Node
+        let main : Node
         let main = let name = "root" in box { id = name, width = 1, height = 1 } []
         "#,
     );
@@ -75,10 +75,10 @@ fn a_binding_holds_for_the_body_that_follows_it() {
 fn a_field_may_be_punned_and_a_parameter_destructured() {
     let program = parse(
         r#"
-        let dot :: { id :: Str, at :: { x :: Num, y :: Num } } -> Node
+        let dot : { id : Str, at : { x : Num, y : Num } } -> Node
         let dot { id, at } = box { id, at, width = 10, height = 10 } []
 
-        let main :: Node
+        let main : Node
         let main = dot { id = "dot", at = { x = 3, y = 4 } }
         "#,
     );
@@ -97,7 +97,7 @@ fn a_comment_runs_across_lines() {
         --[[ a comment
              that keeps
              going ]]--
-        let main :: Node
+        let main : Node
         let main = box { id = "root", width = 1, height = 1 } [] -- and one that does not
         "#,
     );
@@ -109,10 +109,10 @@ fn a_comment_runs_across_lines() {
 fn a_field_is_read_from_a_record_and_from_one_inside_it() {
     let program = parse(
         r#"
-        let theme :: { ink :: { paper :: Color }, size :: Num }
+        let theme : { ink : { paper : Color }, size : Num }
         let theme = { ink = { paper = #ececf0 }, size = 32 }
 
-        let main :: Node
+        let main : Node
         let main =
             box { id = "root", background = theme.ink.paper, width = theme.size,
                   height = 1 } []
@@ -129,10 +129,10 @@ fn a_field_is_read_from_a_record_and_from_one_inside_it() {
 fn a_field_binds_tighter_than_application() {
     let program = parse(
         r#"
-        let wrap :: Str -> Node
+        let wrap : Str -> Node
         let wrap id = box { id, width = 1, height = 1 } []
 
-        let main :: Node
+        let main : Node
         let main = wrap { name = "root" }.name
         "#,
     );
@@ -144,7 +144,7 @@ fn a_field_binds_tighter_than_application() {
 fn multiplication_binds_tighter_than_addition_and_parentheses_win() {
     let program = parse(
         r#"
-        let main :: Node
+        let main : Node
         let main = box { id = "root", width = 2 + 3 * 4, height = (2 + 3) * 4 } []
         "#,
     );
@@ -158,7 +158,7 @@ fn multiplication_binds_tighter_than_addition_and_parentheses_win() {
 #[test]
 fn subtraction_is_left_associative() {
     let program =
-        parse(r#"let main :: Node let main = box { id = "x", width = 10 - 3 - 2, height = 1 } []"#);
+        parse(r#"let main : Node let main = box { id = "x", width = 10 - 3 - 2, height = 1 } []"#);
 
     assert_eq!(
         program.node("main").expect("the tree builds").style.width,
@@ -170,10 +170,10 @@ fn subtraction_is_left_associative() {
 fn application_binds_tighter_than_an_operator() {
     let program = parse(
         r#"
-        let half :: Num -> Num
+        let half : Num -> Num
         let half n = n / 2
 
-        let main :: Node
+        let main : Node
         let main = box { id = "root", width = half 20 + 4, height = half 20 -1 } []
         "#,
     );
@@ -188,7 +188,7 @@ fn application_binds_tighter_than_an_operator() {
 fn a_minus_negates_where_a_value_is_expected() {
     let program = parse(
         r#"
-        let main :: Node
+        let main : Node
         let main = box { id = "root", at = { x = -4, y = 2 - -3 }, width = 1, height = 1 } []
         "#,
     );
@@ -202,7 +202,7 @@ fn a_minus_negates_where_a_value_is_expected() {
 #[test]
 fn a_division_by_zero_is_refused() {
     let program =
-        parse(r#"let main :: Node let main = box { id = "x", width = 10 / 0, height = 1 } []"#);
+        parse(r#"let main : Node let main = box { id = "x", width = 10 / 0, height = 1 } []"#);
 
     assert!(matches!(
         program.node("main"),
@@ -213,7 +213,7 @@ fn a_division_by_zero_is_refused() {
 #[test]
 fn arithmetic_on_something_that_is_not_a_number_is_refused() {
     let found = refuse(
-        r#"let main :: Node let main = box { id = "x", width = #c84b31 + 1, height = 1 } []"#,
+        r#"let main : Node let main = box { id = "x", width = #c84b31 + 1, height = 1 } []"#,
     );
 
     assert!(matches!(found, Error::Check(Check::Mismatch { .. })));
@@ -223,10 +223,10 @@ fn arithmetic_on_something_that_is_not_a_number_is_refused() {
 fn a_field_a_record_does_not_have_is_refused() {
     let found = refuse(
         r#"
-        let theme :: { paper :: Color }
+        let theme : { paper : Color }
         let theme = { paper = #ececf0 }
 
-        let main :: Node
+        let main : Node
         let main = box { id = "root", background = theme.accent, width = 1, height = 1 } []
         "#,
     );
@@ -237,7 +237,7 @@ fn a_field_a_record_does_not_have_is_refused() {
 #[test]
 fn a_field_of_something_that_is_not_a_record_is_refused() {
     let found =
-        refuse(r#"let main :: Node let main = box { id = "x", width = 10.x, height = 1 } []"#);
+        refuse(r#"let main : Node let main = box { id = "x", width = 10.x, height = 1 } []"#);
 
     assert!(matches!(found, Error::Check(Check::Mismatch { .. })));
 }
@@ -245,7 +245,7 @@ fn a_field_of_something_that_is_not_a_record_is_refused() {
 #[test]
 fn a_position_with_a_field_it_does_not_have_is_refused() {
     let found = refuse(
-        r#"let main :: Node
+        r#"let main : Node
            let main = box { id = "x", at = { x = 1, z = 2 }, width = 1, height = 1 } []"#,
     );
 
@@ -256,14 +256,14 @@ fn a_position_with_a_field_it_does_not_have_is_refused() {
 fn a_field_left_out_takes_the_default_its_type_declares() {
     let program = parse(
         r#"
-        let paper :: Color
+        let paper : Color
         let paper = #ececf0
 
-        let tile :: { id :: Str, radius :: Num = 16, fill :: Color = paper } -> Node
+        let tile : { id : Str, radius : Num = 16, fill : Color = paper } -> Node
         let tile { id, radius, fill } =
             box { id, radius, background = fill, width = 1, height = 1 } []
 
-        let main :: Node
+        let main : Node
         let main = tile { id = "tile" }
         "#,
     );
@@ -278,10 +278,10 @@ fn a_field_left_out_takes_the_default_its_type_declares() {
 fn a_field_that_is_given_beats_the_default() {
     let program = parse(
         r#"
-        let tile :: { id :: Str, radius :: Num = 16 } -> Node
+        let tile : { id : Str, radius : Num = 16 } -> Node
         let tile { id, radius } = box { id, radius, width = 1, height = 1 } []
 
-        let main :: Node
+        let main : Node
         let main = tile { id = "tile", radius = 4 }
         "#,
     );
@@ -300,11 +300,11 @@ fn a_field_that_is_given_beats_the_default() {
 fn a_default_reaches_a_whole_record_parameter() {
     let program = parse(
         r#"
-        let tile :: { id :: Str, radius :: Num = 16 } -> Node
+        let tile : { id : Str, radius : Num = 16 } -> Node
         let tile attrs =
             box { id = attrs.id, radius = attrs.radius, width = 1, height = 1 } []
 
-        let main :: Node
+        let main : Node
         let main = tile { id = "tile" }
         "#,
     );
@@ -323,11 +323,11 @@ fn a_default_reaches_a_whole_record_parameter() {
 fn a_field_with_no_default_is_still_required() {
     let found = refuse(
         r#"
-        let tile :: { id :: Str, radius :: Num = 16, fill :: Color } -> Node
+        let tile : { id : Str, radius : Num = 16, fill : Color } -> Node
         let tile { id, radius, fill } =
             box { id, radius, background = fill, width = 1, height = 1 } []
 
-        let main :: Node
+        let main : Node
         let main = tile { id = "tile" }
         "#,
     );
@@ -339,10 +339,10 @@ fn a_field_with_no_default_is_still_required() {
 fn a_record_missing_a_destructured_field_is_refused() {
     let found = refuse(
         r#"
-        let dot :: { id :: Str } -> Node
+        let dot : { id : Str } -> Node
         let dot { id, fill } = box { id }
 
-        let main :: Node
+        let main : Node
         let main = dot { id = "dot" }
         "#,
     );
@@ -352,14 +352,14 @@ fn a_record_missing_a_destructured_field_is_refused() {
 
 #[test]
 fn a_node_without_an_id_is_refused() {
-    let found = refuse("let main :: Node let main = box { width = 10, height = 1 } []");
+    let found = refuse("let main : Node let main = box { width = 10, height = 1 } []");
 
     assert!(matches!(found, Error::Check(Check::MissingArgument { .. })));
 }
 
 #[test]
 fn children_given_to_text_are_refused() {
-    let found = refuse(r#"let main :: Node let main = text { id = "t", content = "hi" } []"#);
+    let found = refuse(r#"let main : Node let main = text { id = "t", content = "hi" } []"#);
 
     assert!(matches!(found, Error::Check(Check::Mismatch { .. })));
 }
@@ -375,7 +375,7 @@ fn a_definition_without_a_signature_is_refused() {
 #[test]
 fn a_signature_without_a_definition_is_refused() {
     assert!(matches!(
-        compile("let main :: Node let other :: Node let other = other"),
+        compile("let main : Node let other : Node let other = other"),
         Err(Error::Parse(Parse::NoEquation { .. }))
     ));
 }
@@ -384,10 +384,10 @@ fn a_signature_without_a_definition_is_refused() {
 fn a_signature_is_kept_for_the_definition_it_belongs_to() {
     let program = parse(
         r#"
-        let half :: Num -> Num
+        let half : Num -> Num
         let half n = n / 2
 
-        let main :: Node
+        let main : Node
         let main = box { id = "root", width = half 20, height = 1 } []
         "#,
     );
@@ -405,7 +405,7 @@ fn a_signature_is_kept_for_the_definition_it_belongs_to() {
 #[test]
 fn a_body_of_the_wrong_type_is_refused() {
     assert!(matches!(
-        refuse("let main :: Node let main = 4"),
+        refuse("let main : Node let main = 4"),
         Error::Check(Check::Mismatch { .. })
     ));
 }
@@ -413,7 +413,7 @@ fn a_body_of_the_wrong_type_is_refused() {
 #[test]
 fn a_type_nothing_defines_is_refused() {
     assert!(matches!(
-        refuse("let main :: Thing let main = 4"),
+        refuse("let main : Thing let main = 4"),
         Error::Check(Check::UnknownType { .. })
     ));
 }
@@ -423,10 +423,10 @@ fn a_function_given_too_few_arguments_is_refused() {
     assert!(matches!(
         refuse(
             r#"
-            let add :: Num -> Num -> Num
+            let add : Num -> Num -> Num
             let add a b = a + b
 
-            let main :: Node
+            let main : Node
             let main = box { id = "root", width = add 1, height = 1 } []
             "#
         ),
@@ -437,7 +437,7 @@ fn a_function_given_too_few_arguments_is_refused() {
 #[test]
 fn applying_something_that_is_not_a_function_is_refused() {
     assert!(matches!(
-        refuse(r#"let main :: Node let main = box { id = "x", width = 1 2, height = 1 } []"#),
+        refuse(r#"let main : Node let main = box { id = "x", width = 1 2, height = 1 } []"#),
         Error::Check(Check::Mismatch { .. })
     ));
 }
@@ -445,7 +445,7 @@ fn applying_something_that_is_not_a_function_is_refused() {
 #[test]
 fn more_parameters_than_the_signature_allows_is_refused() {
     assert!(matches!(
-        refuse("let one :: Num let one n = n"),
+        refuse("let one : Num let one n = n"),
         Error::Check(Check::Arity { .. })
     ));
 }
@@ -453,7 +453,7 @@ fn more_parameters_than_the_signature_allows_is_refused() {
 #[test]
 fn an_empty_list_with_nothing_to_tell_its_type_is_refused() {
     assert!(matches!(
-        refuse(r#"let main :: Node let main = box { id = "x", width = [], height = 1 } []"#),
+        refuse(r#"let main : Node let main = box { id = "x", width = [], height = 1 } []"#),
         Error::Check(Check::EmptyList { .. })
     ));
 }
@@ -461,7 +461,7 @@ fn an_empty_list_with_nothing_to_tell_its_type_is_refused() {
 #[test]
 fn an_attribute_of_the_wrong_type_is_refused() {
     assert!(matches!(
-        refuse("let main :: Node let main = box { id = 4, width = 1, height = 1 } []"),
+        refuse("let main : Node let main = box { id = 4, width = 1, height = 1 } []"),
         Error::Check(Check::Mismatch { .. })
     ));
 }
@@ -471,10 +471,10 @@ fn a_default_that_does_not_match_its_field_is_refused() {
     assert!(matches!(
         refuse(
             r#"
-            let tile :: { id :: Str, radius :: Num = "big" } -> Node
+            let tile : { id : Str, radius : Num = "big" } -> Node
             let tile { id, radius } = box { id, radius, width = 1, height = 1 } []
 
-            let main :: Node
+            let main : Node
             let main = tile { id = "tile" }
             "#
         ),
@@ -485,7 +485,7 @@ fn a_default_that_does_not_match_its_field_is_refused() {
 #[test]
 fn a_box_without_children_is_refused() {
     assert!(matches!(
-        refuse(r#"let main :: Node let main = box { id = "x", width = 1, height = 1 }"#),
+        refuse(r#"let main : Node let main = box { id = "x", width = 1, height = 1 }"#),
         Error::Check(Check::Arity { .. })
     ));
 }
@@ -493,15 +493,14 @@ fn a_box_without_children_is_refused() {
 #[test]
 fn an_attribute_the_element_does_not_take_is_refused() {
     assert!(matches!(
-        refuse(r#"let main :: Node let main = text { id = "t", content = "hi", width = 1 }"#),
+        refuse(r#"let main : Node let main = text { id = "t", content = "hi", width = 1 }"#),
         Error::Check(Check::ExtraField { .. })
     ));
 }
 
 #[test]
 fn a_box_left_without_a_background_gets_one_that_cannot_be_seen() {
-    let program =
-        parse(r#"let main :: Node let main = box { id = "x", width = 1, height = 1 } []"#);
+    let program = parse(r#"let main : Node let main = box { id = "x", width = 1, height = 1 } []"#);
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.style.background.map(|colour| colour.a), Some(0.0));
@@ -509,7 +508,7 @@ fn a_box_left_without_a_background_gets_one_that_cannot_be_seen() {
 
 #[test]
 fn a_definition_in_terms_of_itself_is_refused() {
-    let program = parse("let main :: Node let main = main");
+    let program = parse("let main : Node let main = main");
 
     assert!(matches!(program.node("main"), Err(Eval::Cycle { .. })));
 }

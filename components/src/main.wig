@@ -3,7 +3,7 @@
     is derived, so the margin and the step are written once each.
 ]]--
 
-let main :: Node
+let main : Node
 let main =
     let margin = 24 in
     let width = 320 in

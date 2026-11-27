@@ -16,7 +16,7 @@ use crate::project::MANIFEST;
 use crate::project::Project;
 use crate::project::SOURCES;
 
-const HELLO: &str = r#"let main :: Node
+const HELLO: &str = r#"let main : Node
 let main =
     box {
         id = "root",

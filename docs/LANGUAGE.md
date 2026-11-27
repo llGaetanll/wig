@@ -1,8 +1,14 @@
 # The wig language
 
 A language for writing interfaces, in the shape of Haskell: a type signature
-with `::`, an equation with the parameters on the left of the `=`, application
-by juxtaposition, no semantic whitespace.
+above its equation, the parameters on the left of the `=`, application by
+juxtaposition, no semantic whitespace.
+
+A signature is written with `:`, as in Elm and OCaml, rather than Haskell's
+`::`. That leaves `::` with one meaning, a path into a module: `ui::panel`.
+Both could have shared `::`, since nothing in an expression is annotated yet,
+but the day an expression can be, `(ui :: Node)` and `ui::panel` would be
+the same tokens asking two different questions.
 
 Every definition begins with `let`, the only keyword the language needs for
 one. It is not decoration. Application by juxtaposition with no layout rule
@@ -13,11 +19,11 @@ With `let` the grammar has no conflicts at all, and a plain recursive descent
 parser needs no backtracking.
 
 ```wig
-let panel :: { id :: Str, width :: Num, height :: Num } -> [Node] -> Node
+let panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
 let panel { id, width, height } cs =
     box { id, width, height, radius = 16, background = theme.paper } cs
 
-let main :: Node
+let main : Node
 let main =
     let margin = 24 in
     let width = 320 in
@@ -90,7 +96,7 @@ and no field may be absent. A field may have a default, written in the type
 where the field is declared:
 
 ```wig
-let panel :: { id :: Str, width :: Num, radius :: Num = 16 } -> [Node] -> Node
+let panel : { id : Str, width : Num, radius : Num = 16 } -> [Node] -> Node
 ```
 
 A call that leaves `radius` out gets 16, and one that gives it wins. The
@@ -156,7 +162,7 @@ cannot do is a language feature:
 
 - **Imports.** A file cannot use another file's definitions, which is why every
   file in a project's `src/` is concatenated. This is the one that hurts now.
-- **Type aliases.** `{ x :: Num, y :: Num }` is written out at every
+- **Type aliases.** `{ x : Num, y : Num }` is written out at every
   signature that takes a position.
 - **Layout.** Every child is placed by hand, so components take an `at` that a
   layout would own instead. Arithmetic made the margins derive from one

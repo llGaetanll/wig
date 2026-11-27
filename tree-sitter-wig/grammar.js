@@ -15,7 +15,7 @@ module.exports = grammar({
     _declaration: ($) => choice($.signature, $.equation),
 
     signature: ($) =>
-      seq("let", field("name", $.identifier), "::", field("type", $._type)),
+      seq("let", field("name", $.identifier), ":", field("type", $._type)),
 
     equation: ($) =>
       seq(
@@ -50,7 +50,7 @@ module.exports = grammar({
     type_field: ($) =>
       seq(
         field("name", $.identifier),
-        "::",
+        ":",
         field("type", $._type),
         optional(seq("=", field("default", $._expression))),
       ),

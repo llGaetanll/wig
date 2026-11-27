@@ -84,6 +84,7 @@ impl Lexer {
 
                 Ok(Token::DoubleColon)
             }
+            ':' => Ok(self.single(Token::Colon)),
             '"' => self.text(start),
             '#' => self.colour(start),
             found if found.is_ascii_digit() => self.number(start),
