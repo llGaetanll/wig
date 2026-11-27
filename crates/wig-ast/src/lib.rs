@@ -13,6 +13,7 @@ pub use crate::expr::Kind;
 pub use crate::level::Level;
 pub use crate::operator::Operator;
 pub use crate::parameter::Parameter;
+pub use crate::printing::level;
 pub use crate::printing::pattern;
 pub use crate::printing::punned;
 pub use crate::printing::single;

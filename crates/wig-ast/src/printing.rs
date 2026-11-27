@@ -73,7 +73,7 @@ pub fn wrap(expr: &Expr, most: Level) -> String {
     }
 }
 
-fn level(expr: &Expr) -> Level {
+pub fn level(expr: &Expr) -> Level {
     match &expr.kind {
         Kind::Apply { .. } => Level::Apply,
         Kind::Negate(_) => Level::Negate,

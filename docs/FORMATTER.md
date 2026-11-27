@@ -56,6 +56,13 @@ alias, which the language does not have yet.
 fields indent one level from the line that opened the record, and the closing
 brace sits under that line's start.
 
+**A list is one item per line**, however short. Nothing follows the `[` on
+its line, each item indents one level, and the `]` sits under the line that
+opened it. Only `[]` stays on one line. Children are what a list mostly holds,
+and a tree reads as a tree when each child starts a line of its own; a list
+that grows by one child then grows by one line. Whatever holds a list breaks
+with it, and an argument broken across lines keeps its parentheses.
+
 **An argument that has to break breaks where it stands.** `panel { .. } [ .. ]`
 keeps the function and the opening of each argument on the line they are on,
 so a call that grows a long record does not move its own name. What decides

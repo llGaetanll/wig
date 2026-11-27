@@ -5,6 +5,7 @@ use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
 use wig_ast::Level;
+use wig_ast::level;
 use wig_ast::pattern;
 use wig_ast::punned;
 use wig_ast::single;
@@ -109,7 +110,7 @@ impl Formatter {
         let body = single(&definition.body);
         let whole = format!("{opening} {body}");
 
-        if self.settings.fits(Room::at(0), &whole) {
+        if !breaks(&definition.body) && self.settings.fits(Room::at(0), &whole) {
             out.push(whole);
 
             return out;
@@ -131,7 +132,7 @@ impl Formatter {
     fn block(&self, expr: &Expr, room: Room) -> Vec<String> {
         let line = single(expr);
 
-        if self.settings.fits(room, &line) {
+        if !breaks(expr) && self.settings.fits(room, &line) {
             return vec![line];
         }
 
@@ -179,17 +180,29 @@ impl Formatter {
                     let last = at + 1 == arguments.len();
                     let reserved = if last { room.reserved } else { 0 };
 
-                    if column + 1 + written.len() + reserved <= self.settings.width {
+                    let fits = column + 1 + written.len() + reserved <= self.settings.width;
+
+                    if !breaks(argument) && fits {
                         tail = format!("{tail} {written}");
                         column += 1 + written.len();
                         continue;
                     }
 
+                    let parenthesised = level(argument) > Level::Atom;
+                    let (open, close) = match parenthesised {
+                        true => ("(", ")"),
+                        false => ("", ""),
+                    };
                     let inner = Room::at(room.depth)
-                        .after(column + 1 - pad)
-                        .before(reserved);
-                    let block = self.block(argument, inner);
-                    out.push(format!("{tail} {}", block[0]));
+                        .after(column + 1 + open.len() - pad)
+                        .before(reserved + close.len());
+                    let mut block = self.block(argument, inner);
+
+                    if let Some(last) = block.last_mut() {
+                        last.push_str(close);
+                    }
+
+                    out.push(format!("{tail} {open}{}", block[0]));
                     out.extend(block[1..].iter().cloned());
                     tail = out.pop().unwrap_or_default();
                     column = tail.len();
@@ -200,7 +213,15 @@ impl Formatter {
                 out
             }
             Kind::Let { name, value, body } => {
-                let mut out = vec![format!("let {name} = {} in", single(value))];
+                let opening = format!("let {name} = ");
+                let mut out =
+                    self.block(value, Room::at(room.depth).after(opening.len()).before(3));
+                out[0] = format!("{opening}{}", out[0]);
+
+                if let Some(last) = out.last_mut() {
+                    last.push_str(" in");
+                }
+
                 out.extend(self.placed(body, Room::at(room.depth).before(room.reserved)));
 
                 out
@@ -245,6 +266,16 @@ impl Formatter {
         out.push(format!("{}{close}", self.settings.pad(depth)));
 
         out
+    }
+}
+
+fn breaks(expr: &Expr) -> bool {
+    match &expr.kind {
+        Kind::List(items) => !items.is_empty(),
+        Kind::Record(fields) => fields.iter().any(|(_, value)| breaks(value)),
+        Kind::Apply { function, argument } => breaks(function) || breaks(argument),
+        Kind::Let { value, body, .. } => breaks(value) || breaks(body),
+        _ => false,
     }
 }
 
@@ -334,6 +365,64 @@ mod tests {
                 "        height = 200,",
                 "        radius = 16",
                 "    } []",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_list_puts_every_item_on_its_own_line() {
+        let source =
+            "let main :: Node\nlet main = box { id = \"a\", width = 1, height = 1 } [b, c]\n";
+
+        assert_eq!(
+            format(source).lines().collect::<Vec<&str>>(),
+            vec![
+                "let main :: Node",
+                "let main =",
+                "    box { id = \"a\", width = 1, height = 1 } [",
+                "        b,",
+                "        c",
+                "    ]",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_empty_list_stays_on_its_line() {
+        let source = "let main :: Node\nlet main = box { id = \"a\", width = 1, height = 1 } []\n";
+
+        assert_eq!(format(source), source);
+    }
+
+    #[test]
+    fn a_list_bound_by_let_breaks_before_the_in() {
+        let source = "let main :: Node\nlet main = let cs = [a] in panel cs\n";
+
+        assert_eq!(
+            format(source).lines().collect::<Vec<&str>>(),
+            vec![
+                "let main :: Node",
+                "let main =",
+                "    let cs = [",
+                "        a",
+                "    ] in",
+                "    panel cs",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_argument_that_breaks_keeps_its_parentheses() {
+        let source = "let main :: Node\nlet main = outer (inner [a])\n";
+
+        assert_eq!(
+            format(source).lines().collect::<Vec<&str>>(),
+            vec![
+                "let main :: Node",
+                "let main =",
+                "    outer (inner [",
+                "        a",
+                "    ])",
             ]
         );
     }

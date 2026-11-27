@@ -24,7 +24,9 @@ let main =
         height = 80,
         radius = 12,
         background = #ececf0
-    } [text { id = "title", content = "hello", at = { x = 16, y = 32 } }]
+    } [
+        text { id = "title", content = "hello", at = { x = 16, y = 32 } }
+    ]
 "#;
 
 pub fn new(path: &Path) {
