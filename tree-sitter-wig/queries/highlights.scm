@@ -32,6 +32,12 @@
   function: (path
     name: (identifier) @function.call))
 
+(class_declaration
+  name: (type_identifier) @type.definition)
+
+(class_path
+  module: (identifier) @module)
+
 (visibility) @keyword.modifier
 
 (field
@@ -52,6 +58,11 @@
 
 [
   "let"
+  "class"
+  "impl"
+  "for"
+  "where"
+  "end"
 ] @keyword
 
 [
@@ -66,6 +77,7 @@
   "="
   ":"
   "->"
+  "=>"
   "::"
   "|"
   "=="

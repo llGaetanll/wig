@@ -9,15 +9,64 @@ module.exports = grammar({
 
   word: ($) => $.identifier,
 
-  conflicts: ($) => [[$._operand, $.application], [$.application]],
+  conflicts: ($) => [
+    [$._operand, $.application],
+    [$.application],
+    [$._class_name, $._type],
+  ],
 
   rules: {
     source_file: ($) => repeat($._declaration),
 
-    _declaration: ($) => choice($.signature, $.equation),
+    _declaration: ($) =>
+      choice($.signature, $.equation, $.class_declaration, $.impl_declaration),
 
     signature: ($) =>
-      seq(field("name", $.identifier), ":", field("type", $._type)),
+      seq(
+        field("name", $.identifier),
+        ":",
+        optional(field("context", $.context)),
+        field("type", $._type),
+      ),
+
+    class_declaration: ($) =>
+      seq(
+        optional($.visibility),
+        "class",
+        field("name", $.type_identifier),
+        field("var", $.type_variable),
+        "where",
+        repeat(choice($.signature, $.equation)),
+        "end",
+      ),
+
+    impl_declaration: ($) =>
+      seq(
+        "impl",
+        optional(field("context", $.context)),
+        field("class", $._class_name),
+        "for",
+        field("type", $._type),
+        "where",
+        repeat($.equation),
+        "end",
+      ),
+
+    context: ($) =>
+      seq(choice($.constraint, seq("(", comma($.constraint), ")")), "=>"),
+
+    constraint: ($) =>
+      seq(field("class", $._class_name), field("var", $.type_variable)),
+
+    _class_name: ($) => choice($.type_identifier, $.class_path),
+
+    class_path: ($) =>
+      seq(
+        field("module", $.identifier),
+        repeat(seq("::", field("module", $.identifier))),
+        "::",
+        field("name", $.type_identifier),
+      ),
 
     equation: ($) =>
       seq(
