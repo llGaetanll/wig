@@ -2,22 +2,34 @@ use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 
+use wig_ast::Class;
+use wig_ast::Constraint;
 use wig_ast::Definition;
 use wig_ast::Expr;
+use wig_ast::Impl;
+use wig_ast::Item;
 use wig_ast::Kind;
+use wig_ast::Method;
 use wig_ast::Type;
 use wig_elements::ELEMENTS;
 use wig_lex::Span;
+use wig_prelude::INTRINSIC;
+use wig_prelude::INTRINSICS;
+use wig_prelude::MODULE as PRELUDE;
 
 use crate::error::Error;
 use crate::module::Module;
 use crate::module::qualify;
+use crate::naming::fallback;
+use crate::naming::implementation;
+use crate::naming::key;
 use crate::reference::Reference;
 use crate::resolved::Resolved;
 use crate::target::Target;
 
 pub struct Resolver {
     public: HashMap<String, bool>,
+    classes: HashMap<String, (String, Class)>,
     modules: HashSet<String>,
 }
 
@@ -28,76 +40,170 @@ struct Scope<'a> {
     references: Vec<Reference>,
 }
 
+impl<'a> Scope<'a> {
+    fn new(module: &'a str) -> Self {
+        Self {
+            module,
+            locals: Vec::new(),
+            uses: BTreeSet::new(),
+            references: Vec::new(),
+        }
+    }
+}
+
 impl Resolver {
     pub fn new(modules: &[Module]) -> Self {
         let mut public = HashMap::new();
+        let mut classes = HashMap::new();
 
         for module in modules {
-            for definition in &module.definitions {
-                public.insert(qualify(&module.name, &definition.name), definition.public);
+            for item in &module.items {
+                match item {
+                    Item::Definition(definition) => {
+                        public.insert(qualify(&module.name, &definition.name), definition.public);
+                    }
+                    Item::Class(class) => {
+                        for method in &class.methods {
+                            public.insert(qualify(&module.name, &method.name), class.public);
+                        }
+
+                        classes.insert(
+                            qualify(&module.name, &class.name),
+                            (module.name.clone(), class.clone()),
+                        );
+                    }
+                    Item::Impl(_) => {}
+                }
             }
         }
 
         Self {
             public,
+            classes,
             modules: modules.iter().map(|module| module.name.clone()).collect(),
         }
     }
 
     pub fn module(&self, module: &Module) -> Result<Resolved, Error> {
-        let mut seen = HashSet::new();
-        let mut definitions = Vec::with_capacity(module.definitions.len());
-        let mut scope = Scope {
-            module: &module.name,
-            locals: Vec::new(),
-            uses: BTreeSet::new(),
-            references: Vec::new(),
-        };
+        let mut values = HashSet::new();
+        let mut types = HashSet::new();
+        let mut scope = Scope::new(&module.name);
+        let mut definitions = Vec::new();
+        let mut classes = Vec::new();
+        let mut impls = Vec::new();
 
-        for definition in &module.definitions {
-            let span = definition.span;
-            let name = definition.name.clone();
+        for item in &module.items {
+            match item {
+                Item::Definition(definition) => {
+                    self.claim(&definition.name, definition.span, &mut values, module)?;
+                    public_in_root(definition.public, &definition.name, definition.span, module)?;
 
-            if ELEMENTS.contains(&name.as_str()) {
-                return Err(Error::Element { span, name });
+                    let signature = self.written(definition, &mut scope)?;
+                    let constraints = self.constraints(&definition.constraints, &mut scope)?;
+                    let name = qualify(&module.name, &definition.name);
+                    definitions.push(self.definition(
+                        definition,
+                        name,
+                        signature,
+                        constraints,
+                        &mut scope,
+                    )?);
+                }
+                Item::Class(class) => {
+                    self.claim(&class.name, class.span, &mut types, module)?;
+                    public_in_root(class.public, &class.name, class.span, module)?;
+
+                    for method in &class.methods {
+                        self.claim(&method.name, method.span, &mut values, module)?;
+                    }
+
+                    let (class, defaults) = self.class(class, &mut scope)?;
+                    classes.push(class);
+                    definitions.extend(defaults);
+                }
+                Item::Impl(given) => {
+                    let (given, methods) = self.implementation(given, &mut scope)?;
+                    impls.push(given);
+                    definitions.extend(methods);
+                }
             }
-
-            if !seen.insert(name.clone()) {
-                return Err(Error::Duplicate { span, name });
-            }
-
-            if definition.public && module.is_root() {
-                return Err(Error::PublicInRoot { span, name });
-            }
-
-            definitions.push(self.definition(definition, &mut scope)?);
         }
 
         Ok(Resolved {
             definitions,
+            classes,
+            impls,
             uses: scope.uses,
             references: scope.references,
         })
     }
 
-    fn definition(&self, definition: &Definition, scope: &mut Scope) -> Result<Definition, Error> {
-        let signature = match &definition.signature {
-            Some(signature) => Some(self.signature(signature, scope)?),
-            None => None,
+    fn claim(
+        &self,
+        name: &str,
+        span: Span,
+        seen: &mut HashSet<String>,
+        module: &Module,
+    ) -> Result<(), Error> {
+        let name = name.to_owned();
+
+        if ELEMENTS.contains(&name.as_str()) {
+            return Err(Error::Element { span, name });
+        }
+
+        if !seen.insert(name.clone()) {
+            return Err(Error::Duplicate { span, name });
+        }
+
+        let prelude = qualify(PRELUDE, &name);
+
+        if module.name != PRELUDE
+            && (self.public.contains_key(&prelude) || self.classes.contains_key(&prelude))
+        {
+            return Err(Error::Prelude { span, name });
+        }
+
+        Ok(())
+    }
+
+    fn written(&self, definition: &Definition, scope: &mut Scope) -> Result<Option<Type>, Error> {
+        let Some(signature) = &definition.signature else {
+            return Ok(None);
         };
 
-        let qualified = qualify(scope.module, &definition.name);
+        let mentioned = vars(signature);
+
+        for constraint in &definition.constraints {
+            if !mentioned.contains(&constraint.var) {
+                return Err(Error::ConstraintVar {
+                    span: constraint.span,
+                    var: constraint.var.clone(),
+                });
+            }
+        }
+
+        Ok(Some(self.signature(signature, scope)?))
+    }
+
+    fn definition(
+        &self,
+        definition: &Definition,
+        name: String,
+        signature: Option<Type>,
+        constraints: Vec<Constraint>,
+        scope: &mut Scope,
+    ) -> Result<Definition, Error> {
         scope.references.push(Reference {
             span: definition.site,
-            target: Target::Definition(qualified),
+            target: Target::Definition(name.clone()),
         });
 
         for parameter in &definition.parameters {
-            for name in parameter.names() {
-                scope.locals.push((name.text.clone(), name.span));
+            for local in parameter.names() {
+                scope.locals.push((local.text.clone(), local.span));
                 scope.references.push(Reference {
-                    span: name.span,
-                    target: Target::Local(name.span),
+                    span: local.span,
+                    target: Target::Local(local.span),
                 });
             }
         }
@@ -106,11 +212,241 @@ impl Resolver {
         scope.locals.clear();
 
         Ok(Definition {
-            name: qualify(scope.module, &definition.name),
+            name,
+            public: definition.public,
+            constraints,
             signature,
             body: body?,
             ..definition.clone()
         })
+    }
+
+    fn class(&self, class: &Class, scope: &mut Scope) -> Result<(Class, Vec<Definition>), Error> {
+        let qualified = qualify(scope.module, &class.name);
+        scope.references.push(Reference {
+            span: class.site,
+            target: Target::Definition(qualified.clone()),
+        });
+
+        let mut methods = Vec::with_capacity(class.methods.len());
+
+        for method in &class.methods {
+            if !vars(&method.signature).contains(&class.var) {
+                return Err(Error::MethodVar {
+                    span: method.span,
+                    method: method.name.clone(),
+                    var: class.var.clone(),
+                });
+            }
+
+            let name = qualify(scope.module, &method.name);
+            scope.references.push(Reference {
+                span: method.site,
+                target: Target::Definition(name.clone()),
+            });
+
+            methods.push(Method {
+                name,
+                signature: self.signature(&method.signature, scope)?,
+                ..method.clone()
+            });
+        }
+
+        let mut defaulted = HashSet::new();
+        let mut defaults = Vec::with_capacity(class.defaults.len());
+
+        for default in &class.defaults {
+            let Some(method) = methods
+                .iter()
+                .find(|method| method.name == qualify(scope.module, &default.name))
+            else {
+                return Err(Error::NotMethod {
+                    span: default.span,
+                    class: class.name.clone(),
+                    name: default.name.clone(),
+                });
+            };
+
+            if !defaulted.insert(default.name.clone()) {
+                return Err(Error::Duplicate {
+                    span: default.span,
+                    name: default.name.clone(),
+                });
+            }
+
+            let constraint = Constraint {
+                class: qualified.clone(),
+                var: class.var.clone(),
+                span: class.site,
+            };
+            defaults.push(self.definition(
+                default,
+                fallback(&method.name),
+                Some(method.signature.clone()),
+                vec![constraint],
+                scope,
+            )?);
+        }
+
+        let resolved = Class {
+            name: qualified,
+            methods,
+            defaults: Vec::new(),
+            ..class.clone()
+        };
+
+        Ok((resolved, defaults))
+    }
+
+    fn implementation(
+        &self,
+        given: &Impl,
+        scope: &mut Scope,
+    ) -> Result<(Impl, Vec<Definition>), Error> {
+        let qualified = self.class_name(&given.class, given.site, scope)?;
+        let (home, class) = &self.classes[&qualified];
+        scope.references.push(Reference {
+            span: given.site,
+            target: Target::Definition(qualified.clone()),
+        });
+
+        let (Some(found), true) = (key(&given.head), head_shape(&given.head)) else {
+            return Err(Error::Head {
+                span: given.site,
+                head: given.head.to_string(),
+            });
+        };
+
+        let bound = vars(&given.head);
+        let context = self.constraints(&given.context, scope)?;
+
+        for constraint in &context {
+            if !bound.contains(&constraint.var) {
+                return Err(Error::ConstraintVar {
+                    span: constraint.span,
+                    var: constraint.var.clone(),
+                });
+            }
+        }
+
+        let mut home_scope = Scope::new(home);
+        let mut seen = HashSet::new();
+        let mut methods = Vec::with_capacity(given.methods.len());
+
+        for method in &given.methods {
+            let Some(declared) = class.methods.iter().find(|other| other.name == method.name)
+            else {
+                return Err(Error::NotMethod {
+                    span: method.span,
+                    class: class.name.clone(),
+                    name: method.name.clone(),
+                });
+            };
+
+            if !seen.insert(method.name.clone()) {
+                return Err(Error::Duplicate {
+                    span: method.span,
+                    name: method.name.clone(),
+                });
+            }
+
+            let signature = self.signature(&declared.signature, &mut home_scope)?;
+            let signature = substitute(&signature, &class.var, &given.head);
+            let name = implementation(&qualify(home, &method.name), &found);
+
+            methods.push(self.definition(method, name, Some(signature), context.clone(), scope)?);
+        }
+
+        for method in &class.methods {
+            let defaulted = class
+                .defaults
+                .iter()
+                .any(|default| default.name == method.name);
+
+            if !seen.contains(&method.name) && !defaulted {
+                return Err(Error::Missing {
+                    span: given.site,
+                    class: class.name.clone(),
+                    method: method.name.clone(),
+                });
+            }
+        }
+
+        let resolved = Impl {
+            context,
+            class: qualified,
+            site: given.site,
+            head: given.head.clone(),
+            methods: Vec::new(),
+            span: given.span,
+        };
+
+        Ok((resolved, methods))
+    }
+
+    fn constraints(
+        &self,
+        constraints: &[Constraint],
+        scope: &mut Scope,
+    ) -> Result<Vec<Constraint>, Error> {
+        constraints
+            .iter()
+            .map(|constraint| {
+                Ok(Constraint {
+                    class: self.class_name(&constraint.class, constraint.span, scope)?,
+                    ..constraint.clone()
+                })
+            })
+            .collect()
+    }
+
+    fn class_name(&self, path: &str, span: Span, scope: &mut Scope) -> Result<String, Error> {
+        let Some((module, last)) = path.rsplit_once("::") else {
+            let own = qualify(scope.module, path);
+
+            if self.classes.contains_key(&own) {
+                return Ok(own);
+            }
+
+            let prelude = qualify(PRELUDE, path);
+
+            return match self.classes.get(&prelude) {
+                Some((_, class)) if class.public => Ok(prelude),
+                _ => Err(Error::UnknownClass {
+                    span,
+                    name: path.to_owned(),
+                }),
+            };
+        };
+
+        if !self.modules.contains(module) || module.is_empty() {
+            return Err(Error::NoModule {
+                span,
+                module: module.to_owned(),
+            });
+        }
+
+        let Some((_, class)) = self.classes.get(path) else {
+            return Err(Error::Undefined {
+                span,
+                module: module.to_owned(),
+                name: last.to_owned(),
+            });
+        };
+
+        if module != scope.module {
+            if !class.public {
+                return Err(Error::Private {
+                    span,
+                    module: module.to_owned(),
+                    name: last.to_owned(),
+                });
+            }
+
+            scope.uses.insert(module.to_owned());
+        }
+
+        Ok(path.to_owned())
     }
 
     fn signature(&self, of: &Type, scope: &mut Scope) -> Result<Type, Error> {
@@ -212,6 +548,10 @@ impl Resolver {
             return self.unqualified(name, span, scope);
         };
 
+        if module == INTRINSIC && scope.module == PRELUDE && INTRINSICS.contains(&last) {
+            return Ok(name.to_owned());
+        }
+
         if !self.modules.contains(module) || module.is_empty() {
             return Err(Error::NoModule {
                 span,
@@ -269,6 +609,12 @@ impl Resolver {
             return Ok(qualified);
         }
 
+        let prelude = qualify(PRELUDE, name);
+
+        if self.public.get(&prelude) == Some(&true) {
+            return Ok(prelude);
+        }
+
         if ELEMENTS.contains(&name) {
             return Ok(name.to_owned());
         }
@@ -277,5 +623,95 @@ impl Resolver {
             span,
             name: name.to_owned(),
         })
+    }
+}
+
+fn public_in_root(public: bool, name: &str, span: Span, module: &Module) -> Result<(), Error> {
+    match public && module.is_root() {
+        true => Err(Error::PublicInRoot {
+            span,
+            name: name.to_owned(),
+        }),
+        false => Ok(()),
+    }
+}
+
+fn head_shape(head: &Type) -> bool {
+    match head {
+        Type::Name(_) => true,
+        Type::List(of) => matches!(**of, Type::Var(_)),
+        _ => false,
+    }
+}
+
+fn vars(of: &Type) -> Vec<String> {
+    let mut out = Vec::new();
+    collect(of, &mut out);
+
+    out
+}
+
+fn collect(of: &Type, out: &mut Vec<String>) {
+    match of {
+        Type::Name(_) => {}
+        Type::Var(name) => {
+            if !out.contains(name) {
+                out.push(name.clone());
+            }
+        }
+        Type::Function(from, to) => {
+            collect(from, out);
+            collect(to, out);
+        }
+        Type::List(of) => collect(of, out),
+        Type::Record(fields, _) => {
+            for field in fields {
+                collect(&field.of, out);
+            }
+        }
+    }
+}
+
+fn substitute(of: &Type, var: &str, with: &Type) -> Type {
+    let taken = vars(with);
+    let mut used = vars(of);
+    used.extend(taken.iter().cloned());
+
+    let mut renamed = HashMap::new();
+
+    for name in vars(of) {
+        if name != var && taken.contains(&name) {
+            let fresh = (1..)
+                .map(|at| format!("{name}{at}"))
+                .find(|candidate| !used.contains(candidate))
+                .unwrap_or_default();
+            used.push(fresh.clone());
+            renamed.insert(name, fresh);
+        }
+    }
+
+    replace(of, var, with, &renamed)
+}
+
+fn replace(of: &Type, var: &str, with: &Type, renamed: &HashMap<String, String>) -> Type {
+    match of {
+        Type::Name(_) => of.clone(),
+        Type::Var(name) if name == var => with.clone(),
+        Type::Var(name) => Type::Var(renamed.get(name).unwrap_or(name).clone()),
+        Type::Function(from, to) => Type::Function(
+            Box::new(replace(from, var, with, renamed)),
+            Box::new(replace(to, var, with, renamed)),
+        ),
+        Type::List(of) => Type::List(Box::new(replace(of, var, with, renamed))),
+        Type::Record(fields, rest) => Type::Record(
+            fields
+                .iter()
+                .map(|field| wig_ast::TypeField {
+                    of: replace(&field.of, var, with, renamed),
+                    ..field.clone()
+                })
+                .collect(),
+            rest.clone(),
+        ),
     }
 }

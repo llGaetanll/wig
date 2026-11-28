@@ -42,9 +42,23 @@ pub enum Error {
         span: Span,
         found: String,
     },
-    Incomparable {
+    NoImpl {
         span: Span,
+        class: String,
         found: String,
+    },
+    Ambiguous {
+        span: Span,
+        class: String,
+    },
+    MissingConstraint {
+        span: Span,
+        constraint: String,
+    },
+    Overlap {
+        span: Span,
+        class: String,
+        head: String,
     },
 }
 
@@ -59,7 +73,10 @@ impl Error {
             | Self::Arity { span, .. }
             | Self::Recursive { span }
             | Self::Entry { span, .. }
-            | Self::Incomparable { span, .. } => *span,
+            | Self::NoImpl { span, .. }
+            | Self::Ambiguous { span, .. }
+            | Self::MissingConstraint { span, .. }
+            | Self::Overlap { span, .. } => *span,
         }
     }
 }
@@ -92,11 +109,17 @@ impl Display for Error {
             Self::Entry { span, found } => {
                 write!(f, "{span}: {ENTRY} must be a Node, found {found}")
             }
-            Self::Incomparable { span, found } => {
-                write!(
-                    f,
-                    "{span}: two functions cannot be compared, and these are {found}"
-                )
+            Self::NoImpl { span, class, found } => {
+                write!(f, "{span}: {found} has no impl of {class}")
+            }
+            Self::Ambiguous { span, class } => {
+                write!(f, "{span}: nothing decides which type this {class} is for")
+            }
+            Self::MissingConstraint { span, constraint } => {
+                write!(f, "{span}: the signature needs {constraint}")
+            }
+            Self::Overlap { span, class, head } => {
+                write!(f, "{span}: {head} already has an impl of {class}")
             }
         }
     }

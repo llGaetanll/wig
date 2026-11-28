@@ -1,6 +1,11 @@
+pub mod class;
+pub mod constraint;
 pub mod definition;
 pub mod expr;
+pub mod r#impl;
+pub mod item;
 pub mod level;
+pub mod method;
 pub mod name;
 pub mod operator;
 pub mod parameter;
@@ -8,10 +13,16 @@ pub mod printing;
 pub mod r#type;
 pub mod type_field;
 
+pub use crate::class::Class;
+pub use crate::constraint::Constraint;
+pub use crate::constraint::context;
 pub use crate::definition::Definition;
 pub use crate::expr::Expr;
 pub use crate::expr::Kind;
+pub use crate::r#impl::Impl;
+pub use crate::item::Item;
 pub use crate::level::Level;
+pub use crate::method::Method;
 pub use crate::name::Name;
 pub use crate::operator::Operator;
 pub use crate::parameter::Parameter;

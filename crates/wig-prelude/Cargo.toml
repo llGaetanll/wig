@@ -1,0 +1,7 @@
+[package]
+name = "wig-prelude"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-ast.workspace = true

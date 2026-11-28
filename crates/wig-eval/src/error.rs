@@ -49,9 +49,6 @@ pub enum Error {
     DivideByZero {
         span: Span,
     },
-    Incomparable {
-        span: Span,
-    },
     Cycle {
         name: String,
     },
@@ -72,8 +69,7 @@ impl Error {
             | Self::MissingField { span, .. }
             | Self::MissingArgument { span, .. }
             | Self::Arity { span, .. }
-            | Self::DivideByZero { span }
-            | Self::Incomparable { span } => Some(*span),
+            | Self::DivideByZero { span } => Some(*span),
             Self::Cycle { .. } | Self::NoEntry { .. } => None,
         }
     }
@@ -128,7 +124,6 @@ impl Display for Error {
                 found,
             } => write!(f, "{span}: {name} takes {wanted} arguments, given {found}"),
             Self::DivideByZero { span } => write!(f, "{span}: this divides by zero"),
-            Self::Incomparable { span } => write!(f, "{span}: two functions cannot be compared"),
             Self::Cycle { name } => write!(f, "{name} is defined in terms of itself"),
             Self::NoEntry { name } => write!(f, "nothing is called {name}"),
         }

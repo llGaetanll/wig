@@ -1,6 +1,7 @@
 pub mod cycle;
 pub mod error;
 pub mod module;
+pub mod naming;
 pub mod reference;
 pub mod resolved;
 pub mod resolver;
@@ -11,6 +12,10 @@ pub use crate::error::Error;
 pub use crate::module::Module;
 pub use crate::module::ROOT;
 pub use crate::module::qualify;
+pub use crate::naming::fallback;
+pub use crate::naming::implementation;
+pub use crate::naming::instance;
+pub use crate::naming::key;
 pub use crate::reference::Reference;
 pub use crate::resolved::Resolved;
 pub use crate::resolver::Resolver;

@@ -7,3 +7,4 @@ edition.workspace = true
 wig-ast.workspace = true
 wig-elements.workspace = true
 wig-lex.workspace = true
+wig-prelude.workspace = true

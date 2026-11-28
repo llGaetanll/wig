@@ -1,7 +1,12 @@
 use crate::error::Error;
+use wig_ast::Class;
+use wig_ast::Constraint;
 use wig_ast::Definition;
 use wig_ast::Expr;
+use wig_ast::Impl;
+use wig_ast::Item;
 use wig_ast::Kind;
+use wig_ast::Method;
 use wig_ast::Name;
 use wig_ast::Operator;
 use wig_ast::Parameter;
@@ -23,76 +28,263 @@ impl Parser {
         Self { tokens, at: 0 }
     }
 
-    pub fn definitions(&mut self) -> Result<Vec<Definition>, Error> {
+    pub fn items(&mut self) -> Result<Vec<Item>, Error> {
         let mut out = Vec::new();
-        let mut declared: Option<(String, Type, Span)> = None;
 
         while self.peek().is_some() {
             let span = self.span();
             let public = self.eat(&Token::Pub);
 
-            if self.signature_ahead() {
-                let name = self.name()?;
+            let item = match self.peek() {
+                Some(Token::Class) => Item::Class(self.class(span, public)?),
+                Some(Token::Impl) if public => return Err(Error::PublicImpl { span }),
+                Some(Token::Impl) => Item::Impl(self.implementation(span)?),
+                _ => Item::Definition(self.definition(span, public)?),
+            };
 
-                if public {
-                    return Err(Error::PublicSignature { span, name });
-                }
+            out.push(item);
+        }
 
-                self.expect(&Token::Colon)?;
-                let signature = self.type_expression()?;
+        Ok(out)
+    }
 
-                if let Some((earlier, _, span)) = declared {
-                    return Err(Error::NoEquation {
-                        span,
-                        name: earlier,
-                    });
-                }
+    fn definition(&mut self, span: Span, public: bool) -> Result<Definition, Error> {
+        if !self.signature_ahead() {
+            return self.equation(span, public, None);
+        }
 
-                declared = Some((name, signature, span));
+        let name = self.name()?;
+
+        if public {
+            return Err(Error::PublicSignature { span, name });
+        }
+
+        self.expect(&Token::Colon)?;
+        let (constraints, signature) = self.signature()?;
+
+        let equation = self.span();
+        let public = self.eat(&Token::Pub);
+
+        if self.peek() != Some(&Token::Let) {
+            return Err(Error::NoEquation { span, name });
+        }
+
+        let definition = self.equation(equation, public, Some((constraints, signature)))?;
+
+        if definition.name != name {
+            return Err(Error::NoEquation { span, name });
+        }
+
+        Ok(Definition {
+            span: span.to(definition.span),
+            ..definition
+        })
+    }
+
+    fn equation(
+        &mut self,
+        span: Span,
+        public: bool,
+        declared: Option<(Vec<Constraint>, Type)>,
+    ) -> Result<Definition, Error> {
+        self.expect(&Token::Let)?;
+        let site = self.span();
+        let name = self.name()?;
+
+        if self.peek() == Some(&Token::Colon) {
+            return Err(Error::LetSignature { span, name });
+        }
+
+        let parameters = self.parameters()?;
+        self.expect(&Token::Equals)?;
+        let body = self.expression()?;
+        let (constraints, signature) = match declared {
+            Some((constraints, signature)) => (constraints, Some(signature)),
+            None => (Vec::new(), None),
+        };
+
+        Ok(Definition {
+            name,
+            site,
+            public,
+            constraints,
+            signature,
+            parameters,
+            body,
+            span: span.to(self.ended()),
+        })
+    }
+
+    fn class(&mut self, span: Span, public: bool) -> Result<Class, Error> {
+        self.expect(&Token::Class)?;
+        let site = self.span();
+        let name = self.type_name()?;
+        let var = self.name()?;
+        self.expect(&Token::Where)?;
+
+        let mut methods = Vec::new();
+        let mut defaults = Vec::new();
+
+        while !self.eat(&Token::End) {
+            let start = self.span();
+
+            if self.eat(&Token::Pub) {
+                return Err(Error::PublicMember { span: start });
+            }
+
+            if !self.signature_ahead() {
+                defaults.push(self.equation(start, false, None)?);
                 continue;
             }
 
-            self.expect(&Token::Let)?;
             let site = self.span();
             let name = self.name()?;
+            self.expect(&Token::Colon)?;
+            let signature = self.type_expression()?;
 
-            if self.peek() == Some(&Token::Colon) {
-                return Err(Error::LetSignature { span, name });
-            }
-
-            let parameters = self.parameters()?;
-            self.expect(&Token::Equals)?;
-            let body = self.expression()?;
-
-            let (signature, start) = match declared.take() {
-                Some((earlier, signature, declaration)) if earlier == name => {
-                    (Some(signature), declaration)
-                }
-                Some((earlier, _, span)) => {
-                    return Err(Error::NoEquation {
-                        span,
-                        name: earlier,
-                    });
-                }
-                None => (None, span),
-            };
-
-            out.push(Definition {
+            methods.push(Method {
                 name,
                 site,
-                public,
                 signature,
-                parameters,
-                body,
                 span: start.to(self.ended()),
             });
         }
 
-        if let Some((name, _, span)) = declared {
-            return Err(Error::NoEquation { span, name });
+        Ok(Class {
+            name,
+            site,
+            public,
+            var,
+            methods,
+            defaults,
+            span: span.to(self.ended()),
+        })
+    }
+
+    fn implementation(&mut self, span: Span) -> Result<Impl, Error> {
+        self.expect(&Token::Impl)?;
+        let context = self.context()?;
+        let site = self.span();
+        let class = self.class_path()?;
+        self.expect(&Token::For)?;
+        let head = self.type_expression()?;
+        self.expect(&Token::Where)?;
+
+        let mut methods = Vec::new();
+
+        while !self.eat(&Token::End) {
+            let start = self.span();
+
+            if self.eat(&Token::Pub) {
+                return Err(Error::PublicMember { span: start });
+            }
+
+            methods.push(self.equation(start, false, None)?);
         }
 
+        Ok(Impl {
+            context,
+            class,
+            site,
+            head,
+            methods,
+            span: span.to(self.ended()),
+        })
+    }
+
+    fn signature(&mut self) -> Result<(Vec<Constraint>, Type), Error> {
+        let constraints = self.context()?;
+
+        Ok((constraints, self.type_expression()?))
+    }
+
+    fn context(&mut self) -> Result<Vec<Constraint>, Error> {
+        if !self.context_ahead() {
+            return Ok(Vec::new());
+        }
+
+        let grouped = self.eat(&Token::OpenParen);
+        let mut out = vec![self.constraint()?];
+
+        if grouped {
+            while self.eat(&Token::Comma) {
+                out.push(self.constraint()?);
+            }
+
+            self.expect(&Token::CloseParen)?;
+        }
+
+        self.expect(&Token::FatArrow)?;
+
         Ok(out)
+    }
+
+    fn context_ahead(&self) -> bool {
+        let mut ahead = usize::from(self.peek() == Some(&Token::OpenParen));
+
+        while matches!(self.look(ahead), Some(Token::Identifier(_)))
+            && matches!(self.look(ahead + 1), Some(Token::DoubleColon))
+        {
+            ahead += 2;
+        }
+
+        let starts = matches!(self.look(ahead), Some(Token::TypeIdentifier(_)))
+            && matches!(self.look(ahead + 1), Some(Token::Identifier(_)));
+
+        if !starts {
+            return false;
+        }
+
+        let mut ahead = ahead + 2;
+
+        if self.peek() == Some(&Token::OpenParen) {
+            while !matches!(self.look(ahead), Some(Token::CloseParen) | None) {
+                ahead += 1;
+            }
+
+            ahead += 1;
+        }
+
+        self.look(ahead) == Some(&Token::FatArrow)
+    }
+
+    fn constraint(&mut self) -> Result<Constraint, Error> {
+        let span = self.span();
+        let class = self.class_path()?;
+        let var = self.name()?;
+
+        Ok(Constraint {
+            class,
+            var,
+            span: span.to(self.ended()),
+        })
+    }
+
+    fn class_path(&mut self) -> Result<String, Error> {
+        let mut path = String::new();
+
+        while matches!(self.peek(), Some(Token::Identifier(_))) {
+            path.push_str(&self.name()?);
+            self.expect(&Token::DoubleColon)?;
+            path.push_str("::");
+        }
+
+        path.push_str(&self.type_name()?);
+
+        Ok(path)
+    }
+
+    fn type_name(&mut self) -> Result<String, Error> {
+        let span = self.span();
+
+        match self.take("a class")? {
+            Token::TypeIdentifier(name) => Ok(name),
+            found => Err(Error::Unexpected {
+                span,
+                wanted: "a class".into(),
+                found: found.to_string(),
+            }),
+        }
     }
 
     fn type_expression(&mut self) -> Result<Type, Error> {
@@ -614,8 +806,8 @@ mod tests {
     fn a_span_reaches_the_end_of_what_it_covers() {
         let source = "main : Node\nlet main = box { id = \"root\" } []";
         let tokens = Lexer::new(source).tokens().expect("the source lexes");
-        let definitions = Parser::new(tokens).definitions().expect("it parses");
-        let span = definitions[0].span;
+        let items = Parser::new(tokens).items().expect("it parses");
+        let span = items[0].span();
 
         assert_eq!((span.start.line, span.start.column), (1, 1));
         assert_eq!((span.end.line, span.end.column), (2, 34));

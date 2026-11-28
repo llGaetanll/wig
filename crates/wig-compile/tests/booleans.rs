@@ -66,9 +66,16 @@ fn comparison_binds_looser_than_arithmetic_and_tighter_than_logic() {
 }
 
 #[test]
-fn records_are_equal_when_their_fields_are_whatever_their_order() {
+fn records_cannot_be_compared() {
+    let found = refused(r#"let same = { a = 1, b = "x" } == { b = "x", a = 1 }"#);
+
+    assert!(matches!(found, Error::Check(Check::NoImpl { .. })));
+}
+
+#[test]
+fn lists_are_equal_when_their_items_are() {
     let source = r#"
-        let same = { a = 1, b = "x" } == { b = "x", a = 1 } && "x" != "y"
+        let same = [[1, 2], [3]] == [[1, 2], [3]] && [1] != [2] && "x" != "y"
 
         let main = box { id = "a", width = if same then 1 else 2, height = 1 } []
     "#;
@@ -112,17 +119,26 @@ fn a_condition_that_is_not_a_boolean_is_refused() {
 }
 
 #[test]
-fn only_numbers_are_ordered() {
-    let found = refused(r#"let first = "a" < "b""#);
+fn strings_are_ordered_alphabetically() {
+    let source = r#"
+        let main = box { id = "a", width = if "apple" < "banana" then 1 else 2, height = 1 } []
+    "#;
 
-    assert!(matches!(found, Error::Check(Check::Mismatch { .. })));
+    assert_eq!(width(source), 1.0);
+}
+
+#[test]
+fn booleans_are_not_ordered() {
+    let found = refused("let first = true < false");
+
+    assert!(matches!(found, Error::Check(Check::NoImpl { .. })));
 }
 
 #[test]
 fn two_functions_cannot_be_compared() {
     let found = refused("let same x = x let odd = same == same");
 
-    assert!(matches!(found, Error::Check(Check::Incomparable { .. })));
+    assert!(matches!(found, Error::Check(Check::NoImpl { .. })));
 }
 
 #[test]

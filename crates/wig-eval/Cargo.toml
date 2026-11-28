@@ -8,3 +8,4 @@ wig-ast.workspace = true
 wig-elements.workspace = true
 wig-lex.workspace = true
 wig-tree.workspace = true
+wig-prelude.workspace = true

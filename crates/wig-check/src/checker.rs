@@ -1,17 +1,28 @@
 use std::collections::HashMap;
 
+use wig_ast::Class;
 use wig_ast::Definition;
 use wig_ast::Expr;
+use wig_ast::Impl;
 use wig_ast::Kind;
 use wig_ast::Operator;
 use wig_ast::Parameter;
 use wig_ast::Type;
 use wig_elements::signature;
 use wig_lex::Span;
+use wig_prelude::INTRINSIC;
+use wig_prelude::MODULE as PRELUDE;
+use wig_prelude::intrinsic;
+use wig_resolve::instance as instance_name;
+use wig_resolve::key;
+use wig_resolve::qualify;
 
+use crate::checked::Checked;
 use crate::clash::Clash;
 use crate::error::Error;
 use crate::field::Field;
+use crate::frame::Frame;
+use crate::instance::Instance;
 use crate::lowering::Lowering;
 use crate::order::order;
 use crate::row::Row;
@@ -19,6 +30,7 @@ use crate::scheme::Scheme;
 use crate::solver::Solver;
 use crate::ty::Ty;
 use crate::typed::Typed;
+use crate::wanted::Wanted;
 
 const BASES: [&str; 5] = ["Num", "Bool", "Str", "Color", "Node"];
 
@@ -26,26 +38,53 @@ pub const ENTRY: &str = "main";
 
 pub struct Checker<'a> {
     definitions: &'a HashMap<String, Definition>,
+    classes: &'a [Class],
+    impls: &'a [Impl],
     solver: Solver,
     env: HashMap<String, Scheme>,
+    methods: HashMap<String, String>,
+    known_impls: HashMap<(String, String), Vec<String>>,
     owner: String,
     seen: Vec<(String, Span, Ty)>,
+    wanted: Vec<Wanted>,
+    group: Vec<String>,
+    instances: Vec<((String, Span), Instance)>,
+    pending: Vec<(String, Span, String)>,
+    frames: HashMap<String, Frame>,
+    declared: Vec<(String, usize)>,
 }
 
 type Locals = Vec<(String, Ty)>;
 
 impl<'a> Checker<'a> {
-    pub fn new(definitions: &'a HashMap<String, Definition>) -> Self {
+    pub fn new(
+        definitions: &'a HashMap<String, Definition>,
+        classes: &'a [Class],
+        impls: &'a [Impl],
+    ) -> Self {
         Self {
             definitions,
+            classes,
+            impls,
             solver: Solver::default(),
             env: HashMap::new(),
+            methods: HashMap::new(),
+            known_impls: HashMap::new(),
             owner: String::new(),
             seen: Vec::new(),
+            wanted: Vec::new(),
+            group: Vec::new(),
+            instances: Vec::new(),
+            pending: Vec::new(),
+            frames: HashMap::new(),
+            declared: Vec::new(),
         }
     }
 
-    pub fn check(mut self) -> Result<Vec<Typed>, (String, Error)> {
+    pub fn check(mut self) -> Result<Checked, (String, Error)> {
+        self.register_classes()?;
+        self.register_impls()?;
+
         let definitions = self.definitions;
         let mut names: Vec<&String> = definitions.keys().collect();
         names.sort_unstable();
@@ -55,43 +94,68 @@ impl<'a> Checker<'a> {
 
             if let Some(signature) = &definition.signature {
                 known(signature, definition.span).map_err(|err| (name.clone(), err))?;
-                let declared = self.lower(signature, &mut Lowering::default());
-                let scheme = self.solver.generalize(&declared);
+                let mut lowering = Lowering::default();
+                let declared = self.lower(signature, &mut lowering);
+                let mut scheme = self.solver.generalize(&declared);
+                scheme.constraints = constrained(&definition.constraints, &lowering);
                 self.env.insert(name.clone(), scheme);
             }
         }
 
         for group in order(definitions) {
-            let inferred: Vec<&String> = group
+            let inferred: Vec<String> = group
                 .iter()
                 .filter(|name| definitions[*name].signature.is_none())
+                .cloned()
                 .collect();
 
             for name in &inferred {
                 let ty = self.solver.fresh();
-                self.env.insert((*name).clone(), Scheme::mono(ty));
+                self.env.insert(name.clone(), Scheme::mono(ty));
             }
+
+            self.group = inferred.clone();
+            self.wanted.clear();
 
             for name in &group {
                 self.definition(&definitions[name])
                     .map_err(|err| (name.clone(), err))?;
+
+                if definitions[name].signature.is_some() {
+                    self.entail().map_err(|err| (name.clone(), err))?;
+                }
             }
 
-            for name in inferred {
-                let ty = self.env[name].ty.clone();
-                let scheme = self.solver.generalize(&ty);
-                self.env.insert(name.clone(), scheme);
+            if let Some(first) = inferred.first() {
+                self.generalise(&inferred)
+                    .map_err(|err| (first.clone(), err))?;
             }
         }
 
+        self.group.clear();
         self.entry().map_err(|err| (ENTRY.to_owned(), err))?;
 
-        for (name, definition) in definitions {
-            let ty = self.env[name].ty.clone();
-            self.seen.push((name.clone(), definition.site, ty));
+        for (owner, span, target) in std::mem::take(&mut self.pending) {
+            let vars = self
+                .frames
+                .get(&target)
+                .map(|frame| frame.vars.clone())
+                .unwrap_or_default();
+
+            if !vars.is_empty() {
+                let args = vars.into_iter().map(Ty::Var).collect();
+                self.instances.push((
+                    (owner, span),
+                    Instance {
+                        name: target,
+                        class: None,
+                        args,
+                    },
+                ));
+            }
         }
 
-        Ok(self
+        let mut typed: Vec<Typed> = self
             .seen
             .iter()
             .map(|(owner, span, ty)| Typed {
@@ -99,7 +163,217 @@ impl<'a> Checker<'a> {
                 span: *span,
                 ty: self.solver.show(ty),
             })
-            .collect())
+            .collect();
+
+        for (name, definition) in definitions {
+            let scheme = &self.env[name];
+            typed.push(Typed {
+                owner: name.clone(),
+                span: definition.site,
+                ty: self
+                    .solver
+                    .show_constrained(&scheme.ty, &scheme.constraints),
+            });
+        }
+
+        for class in self.classes {
+            for method in &class.methods {
+                let scheme = &self.env[&method.name];
+                typed.push(Typed {
+                    owner: method.name.clone(),
+                    span: method.site,
+                    ty: self
+                        .solver
+                        .show_constrained(&scheme.ty, &scheme.constraints),
+                });
+            }
+        }
+
+        let instances = self
+            .instances
+            .iter()
+            .map(|(at, instance)| {
+                let args = instance
+                    .args
+                    .iter()
+                    .map(|arg| self.solver.resolve(arg))
+                    .collect();
+
+                (
+                    at.clone(),
+                    Instance {
+                        args,
+                        ..instance.clone()
+                    },
+                )
+            })
+            .collect();
+
+        Ok(Checked {
+            typed,
+            instances,
+            frames: self.frames,
+        })
+    }
+
+    fn register_classes(&mut self) -> Result<(), (String, Error)> {
+        for class in self.classes {
+            for method in &class.methods {
+                known(&method.signature, method.span).map_err(|err| (method.name.clone(), err))?;
+                let mut lowering = Lowering::default();
+                let ty = self.lower(&method.signature, &mut lowering);
+                let mut scheme = self.solver.generalize(&ty);
+
+                if let Some(Ty::Var(var)) = lowering.types.get(&class.var) {
+                    scheme.constraints = vec![(class.name.clone(), *var)];
+                }
+
+                self.env.insert(method.name.clone(), scheme);
+                self.methods.insert(method.name.clone(), class.name.clone());
+            }
+        }
+
+        Ok(())
+    }
+
+    fn register_impls(&mut self) -> Result<(), (String, Error)> {
+        for given in self.impls {
+            let found = key(&given.head).unwrap_or_default();
+            let owner = instance_name(&given.class, &found);
+            known(&given.head, given.site).map_err(|err| (owner.clone(), err))?;
+
+            let context = given
+                .context
+                .iter()
+                .map(|constraint| constraint.class.clone())
+                .collect();
+
+            if self
+                .known_impls
+                .insert((given.class.clone(), found), context)
+                .is_some()
+            {
+                return Err((
+                    owner,
+                    Error::Overlap {
+                        span: given.site,
+                        class: display_class(&given.class).to_owned(),
+                        head: given.head.to_string(),
+                    },
+                ));
+            }
+        }
+
+        Ok(())
+    }
+
+    fn entail(&mut self) -> Result<(), Error> {
+        let wanted = std::mem::take(&mut self.wanted);
+
+        for (class, var, span) in self.reduce(wanted)? {
+            if self.declared.contains(&(class.clone(), var)) {
+                continue;
+            }
+
+            return Err(match self.solver.rigid_name(var) {
+                Some(name) => Error::MissingConstraint {
+                    span,
+                    constraint: format!("{} {name}", display_class(&class)),
+                },
+                None => Error::Ambiguous {
+                    span,
+                    class: display_class(&class).to_owned(),
+                },
+            });
+        }
+
+        Ok(())
+    }
+
+    fn generalise(&mut self, inferred: &[String]) -> Result<(), Error> {
+        let wanted = std::mem::take(&mut self.wanted);
+        let reduced = self.reduce(wanted)?;
+        let mut schemes: Vec<Scheme> = inferred
+            .iter()
+            .map(|name| self.solver.generalize(&self.env[name].ty))
+            .collect();
+
+        for (class, var, span) in reduced {
+            let mut placed = false;
+
+            for scheme in &mut schemes {
+                if scheme.types.contains(&var) {
+                    scheme.constraints.push((class.clone(), var));
+                    placed = true;
+                }
+            }
+
+            if !placed {
+                return Err(Error::Ambiguous {
+                    span,
+                    class: display_class(&class).to_owned(),
+                });
+            }
+        }
+
+        for (name, scheme) in inferred.iter().zip(schemes) {
+            let frame = Frame {
+                vars: scheme.bound(),
+                names: Vec::new(),
+            };
+            self.frames.insert(name.clone(), frame);
+            self.env.insert(name.clone(), scheme);
+        }
+
+        Ok(())
+    }
+
+    fn reduce(&mut self, wanted: Vec<Wanted>) -> Result<Vec<(String, usize, Span)>, Error> {
+        let mut out: Vec<(String, usize, Span)> = Vec::new();
+        let mut work = wanted;
+
+        while let Some(wanted) = work.pop() {
+            let found = self.solver.shallow(&wanted.ty);
+            let head = match &found {
+                Ty::Var(var) => {
+                    if !out
+                        .iter()
+                        .any(|(class, other, _)| *class == wanted.class && other == var)
+                    {
+                        out.push((wanted.class, *var, wanted.span));
+                    }
+
+                    continue;
+                }
+                Ty::Name(name) => Some(name.clone()),
+                Ty::List(_) => Some("[]".to_owned()),
+                Ty::Function(_, _) | Ty::Record(_) => None,
+            };
+
+            let Some(context) =
+                head.and_then(|head| self.known_impls.get(&(wanted.class.clone(), head)).cloned())
+            else {
+                return Err(Error::NoImpl {
+                    span: wanted.span,
+                    class: display_class(&wanted.class).to_owned(),
+                    found: self.solver.show(&found),
+                });
+            };
+
+            if let Ty::List(of) = found {
+                for class in context {
+                    work.push(Wanted {
+                        class,
+                        ty: (*of).clone(),
+                        span: wanted.span,
+                    });
+                }
+            }
+        }
+
+        out.sort_by_key(|(class, var, _)| (*var, class.clone()));
+
+        Ok(out)
     }
 
     fn see(&mut self, span: Span, ty: &Ty) {
@@ -147,7 +421,13 @@ impl<'a> Checker<'a> {
             return self.unify(&own, &whole, span);
         };
 
-        let declared = self.lower(signature, &mut Lowering::rigid());
+        let mut lowering = Lowering::rigid();
+        let declared = self.lower(signature, &mut lowering);
+        self.declared = constrained(&definition.constraints, &lowering);
+        self.frames.insert(
+            definition.name.clone(),
+            frame(&definition.constraints, &lowering),
+        );
         self.defaults(&declared)?;
 
         let mut result = declared;
@@ -356,11 +636,7 @@ impl<'a> Checker<'a> {
                 left,
                 right,
             } => self.binary(*operator, left, right, expr.span, locals),
-            Kind::Negate(inner) => {
-                self.expect(inner, &Ty::named("Num"), locals)?;
-
-                Ok(Ty::named("Num"))
-            }
+            Kind::Negate(inner) => self.negate(inner, expr.span, locals),
             Kind::Not(inner) => {
                 self.expect(inner, &Ty::named("Bool"), locals)?;
 
@@ -388,28 +664,77 @@ impl<'a> Checker<'a> {
         span: Span,
         locals: &mut Locals,
     ) -> Result<Ty, Error> {
-        let (operands, result) = match operator {
-            Operator::Add | Operator::Subtract | Operator::Multiply | Operator::Divide => {
-                (Ty::named("Num"), Ty::named("Num"))
-            }
-            Operator::Less | Operator::LessEqual | Operator::Greater | Operator::GreaterEqual => {
-                (Ty::named("Num"), Ty::named("Bool"))
-            }
-            Operator::And | Operator::Or => (Ty::named("Bool"), Ty::named("Bool")),
-            Operator::Equal | Operator::NotEqual => (self.solver.fresh(), Ty::named("Bool")),
+        let Some(method) = method_of(operator) else {
+            self.expect(left, &Ty::named("Bool"), locals)?;
+            self.expect(right, &Ty::named("Bool"), locals)?;
+
+            return Ok(Ty::named("Bool"));
         };
 
-        self.expect(left, &operands, locals)?;
-        self.expect(right, &operands, locals)?;
+        let ty = self.reference(&qualify(PRELUDE, method), span)?;
+        let Ty::Function(first, rest) = ty else {
+            return Ok(ty);
+        };
+        let Ty::Function(second, result) = *rest else {
+            return Ok(*rest);
+        };
 
-        if let Ty::Function(_, _) = self.solver.shallow(&operands) {
-            return Err(Error::Incomparable {
+        self.expect(left, &first, locals)?;
+        self.expect(right, &second, locals)?;
+
+        Ok(*result)
+    }
+
+    fn negate(&mut self, inner: &Expr, span: Span, locals: &mut Locals) -> Result<Ty, Error> {
+        let ty = self.reference(&qualify(PRELUDE, "neg"), span)?;
+        let Ty::Function(from, to) = ty else {
+            return Ok(ty);
+        };
+
+        self.expect(inner, &from, locals)?;
+
+        Ok(*to)
+    }
+
+    fn reference(&mut self, name: &str, span: Span) -> Result<Ty, Error> {
+        let Some(scheme) = self.env.get(name).cloned() else {
+            return Err(Error::Unknown {
                 span,
-                found: self.solver.show(&operands),
+                name: name.to_owned(),
+            });
+        };
+
+        if self.group.iter().any(|member| member == name) {
+            self.pending
+                .push((self.owner.clone(), span, name.to_owned()));
+
+            return Ok(scheme.ty);
+        }
+
+        let (ty, map) = self.solver.instantiated(&scheme);
+
+        for (class, var) in &scheme.constraints {
+            self.wanted.push(Wanted {
+                class: class.clone(),
+                ty: at(&map, *var),
+                span,
             });
         }
 
-        Ok(result)
+        let bound = scheme.bound();
+
+        if !bound.is_empty() {
+            self.instances.push((
+                (self.owner.clone(), span),
+                Instance {
+                    name: name.to_owned(),
+                    class: self.methods.get(name).cloned(),
+                    args: bound.iter().map(|var| at(&map, *var)).collect(),
+                },
+            ));
+        }
+
+        Ok(ty)
     }
 
     fn name(&mut self, name: &str, span: Span, locals: &Locals) -> Result<Ty, Error> {
@@ -417,8 +742,16 @@ impl<'a> Checker<'a> {
             return Ok(ty.clone());
         }
 
-        if let Some(scheme) = self.env.get(name).cloned() {
-            return Ok(self.solver.instantiate(&scheme));
+        if self.env.contains_key(name) {
+            return self.reference(name, span);
+        }
+
+        if let Some(of) = name
+            .strip_prefix(INTRINSIC)
+            .and_then(|rest| rest.strip_prefix("::"))
+            .and_then(intrinsic)
+        {
+            return Ok(self.lower(&of, &mut Lowering::default()));
         }
 
         if let Some(of) = signature(name) {
@@ -567,6 +900,57 @@ impl<'a> Checker<'a> {
             }
         }
     }
+}
+
+fn at(map: &HashMap<usize, Ty>, var: usize) -> Ty {
+    map.get(&var).cloned().unwrap_or(Ty::Var(var))
+}
+
+pub fn display_class(class: &str) -> &str {
+    class
+        .strip_prefix(PRELUDE)
+        .and_then(|rest| rest.strip_prefix("::"))
+        .unwrap_or(class)
+}
+
+pub fn method_of(operator: Operator) -> Option<&'static str> {
+    Some(match operator {
+        Operator::Add => "add",
+        Operator::Subtract => "sub",
+        Operator::Multiply => "mul",
+        Operator::Divide => "div",
+        Operator::Equal | Operator::NotEqual => "eq",
+        Operator::Less | Operator::Greater => "lt",
+        Operator::LessEqual | Operator::GreaterEqual => "le",
+        Operator::And | Operator::Or => return None,
+    })
+}
+
+fn constrained(constraints: &[wig_ast::Constraint], lowering: &Lowering) -> Vec<(String, usize)> {
+    constraints
+        .iter()
+        .filter_map(|constraint| match lowering.types.get(&constraint.var) {
+            Some(Ty::Var(var)) => Some((constraint.class.clone(), *var)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn frame(constraints: &[wig_ast::Constraint], lowering: &Lowering) -> Frame {
+    let mut out = Frame::default();
+
+    for constraint in constraints {
+        if out.names.contains(&constraint.var) {
+            continue;
+        }
+
+        if let Some(Ty::Var(var)) = lowering.types.get(&constraint.var) {
+            out.vars.push(*var);
+            out.names.push(constraint.var.clone());
+        }
+    }
+
+    out
 }
 
 fn known(of: &Type, span: Span) -> Result<(), Error> {

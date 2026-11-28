@@ -1,3 +1,4 @@
+pub mod entry;
 pub mod error;
 pub mod formatter;
 pub mod room;

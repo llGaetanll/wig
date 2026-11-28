@@ -83,6 +83,13 @@ it away, because it is choosing the one spelling.
 and `let swatch { .. } =`, ever, and at most one blank line between
 definitions.
 
+**A class or impl holds its members one level in.** `class Mix a where` and
+`impl Mix for Num where` open their line, `end` closes it under the `class`
+or `impl`, and what is between indents one level and is formatted as it would
+be at the top. A class's method signatures sit together with no blank line
+between them, since they read as one list of what the class offers, and a
+default is a definition, set off by a blank line like any other.
+
 **A condition is one line, or one branch per line.** `if c then a else b`
 stays on its line when it fits. When it does not, the condition stays with the
 `if`, each branch indents under it, and `else` sits under the `if`. An `else`

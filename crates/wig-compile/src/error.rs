@@ -11,7 +11,9 @@ pub enum Error {
     Parse(wig_parse::Error),
     Resolve(wig_resolve::Error),
     Check(wig_check::Error),
+    Mono(wig_mono::Error),
     Eval(wig_eval::Error),
+    Reserved { module: String },
 }
 
 impl Error {
@@ -36,7 +38,9 @@ impl Error {
             Self::Parse(err) => Some(err.span()),
             Self::Resolve(err) => err.span(),
             Self::Check(err) => Some(err.span()),
+            Self::Mono(err) => Some(err.span()),
             Self::Eval(err) => err.span(),
+            Self::Reserved { .. } => None,
         }
     }
 
@@ -68,7 +72,11 @@ impl Display for Error {
             Self::Parse(err) => write!(f, "{err}"),
             Self::Resolve(err) => write!(f, "{err}"),
             Self::Check(err) => write!(f, "{err}"),
+            Self::Mono(err) => write!(f, "{err}"),
             Self::Eval(err) => write!(f, "{err}"),
+            Self::Reserved { module } => {
+                write!(f, "the module {module} is the prelude's; rename the file")
+            }
         }
     }
 }
@@ -94,6 +102,12 @@ impl From<wig_resolve::Error> for Error {
 impl From<wig_check::Error> for Error {
     fn from(err: wig_check::Error) -> Self {
         Self::Check(err)
+    }
+}
+
+impl From<wig_mono::Error> for Error {
+    fn from(err: wig_mono::Error) -> Self {
+        Self::Mono(err)
     }
 }
 

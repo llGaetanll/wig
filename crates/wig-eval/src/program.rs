@@ -12,6 +12,8 @@ use wig_ast::Type;
 use wig_elements::ELEMENTS;
 use wig_elements::signature;
 use wig_lex::Span;
+use wig_prelude::INTRINSIC;
+use wig_prelude::intrinsic;
 use wig_tree::Node;
 
 pub struct Program {
@@ -112,7 +114,10 @@ impl Program {
                 left,
                 right,
             } => self.binary(*operator, left, right, expr.span, locals, running),
-            Kind::Negate(inner) => Ok(Value::Number(-self.number(inner, locals, running)?)),
+            Kind::Negate(_) => Err(Error::Unknown {
+                span: expr.span,
+                name: "-".to_owned(),
+            }),
             Kind::Not(inner) => Ok(Value::Bool(!self.boolean(inner, locals, running)?)),
             Kind::If {
                 condition,
@@ -141,31 +146,10 @@ impl Program {
             Operator::Or => Ok(Value::Bool(
                 self.boolean(left, locals, running)? || self.boolean(right, locals, running)?,
             )),
-            Operator::Equal | Operator::NotEqual => {
-                let left = self.eval(left, locals, running)?;
-                let right = self.eval(right, locals, running)?;
-                let same = same(&left, &right).ok_or(Error::Incomparable { span })?;
-
-                Ok(Value::Bool(same == (operator == Operator::Equal)))
-            }
-            _ => {
-                let left = self.number(left, locals, running)?;
-                let right = self.number(right, locals, running)?;
-
-                Ok(match operator {
-                    Operator::Add => Value::Number(left + right),
-                    Operator::Subtract => Value::Number(left - right),
-                    Operator::Multiply => Value::Number(left * right),
-                    Operator::Divide if right == 0.0 => {
-                        return Err(Error::DivideByZero { span });
-                    }
-                    Operator::Divide => Value::Number(left / right),
-                    Operator::Less => Value::Bool(left < right),
-                    Operator::LessEqual => Value::Bool(left <= right),
-                    Operator::Greater => Value::Bool(left > right),
-                    _ => Value::Bool(left >= right),
-                })
-            }
+            _ => Err(Error::Unknown {
+                span,
+                name: operator.to_string(),
+            }),
         }
     }
 
@@ -180,22 +164,6 @@ impl Program {
             found => Err(Error::WrongType {
                 span: expr.span,
                 wanted: "a boolean",
-                found: found.name(),
-            }),
-        }
-    }
-
-    fn number(
-        &self,
-        expr: &Expr,
-        locals: &mut Vec<(String, Value)>,
-        running: &mut Vec<String>,
-    ) -> Result<f64, Error> {
-        match self.eval(expr, locals, running)? {
-            Value::Number(number) => Ok(number),
-            found => Err(Error::WrongType {
-                span: expr.span,
-                wanted: "a number",
                 found: found.name(),
             }),
         }
@@ -251,7 +219,7 @@ impl Program {
             return Ok(value.clone());
         }
 
-        if ELEMENTS.contains(&name) {
+        if ELEMENTS.contains(&name) || intrinsic_named(name).is_some() {
             return Ok(Value::Function {
                 name: name.to_owned(),
                 given: Vec::new(),
@@ -338,6 +306,10 @@ impl Program {
             return signature(name).map(|of| of.arguments().len());
         }
 
+        if let Some(found) = intrinsic_named(name) {
+            return intrinsic(found).map(|of| of.arguments().len());
+        }
+
         self.definitions
             .get(name)
             .map(|definition| definition.parameters.len())
@@ -352,6 +324,10 @@ impl Program {
     ) -> Result<Value, Error> {
         if let Some(found) = ELEMENTS.iter().find(|element| **element == name) {
             return self.element(found, values, span, running);
+        }
+
+        if let Some(found) = intrinsic_named(&name) {
+            return self.intrinsic(found, values, span, running);
         }
 
         let Some(definition) = self.definitions.get(&name) else {
@@ -385,6 +361,62 @@ impl Program {
         running.pop();
 
         value.map_err(|err| err.within(&name))
+    }
+
+    fn intrinsic(
+        &self,
+        name: &str,
+        values: Vec<Value>,
+        span: Span,
+        running: &mut Vec<String>,
+    ) -> Result<Value, Error> {
+        let wrong = |found: &Value| Error::WrongType {
+            span,
+            wanted: "what the prelude passes",
+            found: found.name(),
+        };
+
+        match (name, values.as_slice()) {
+            ("same", [left, right]) => Ok(Value::Bool(same(left, right))),
+            ("same_by", [function, Value::List(left), Value::List(right)]) => {
+                if left.len() != right.len() {
+                    return Ok(Value::Bool(false));
+                }
+
+                for (left, right) in left.iter().zip(right) {
+                    let pair = vec![left.clone(), right.clone()];
+
+                    match self.apply(function.clone(), pair, span, running)? {
+                        Value::Bool(true) => {}
+                        Value::Bool(false) => return Ok(Value::Bool(false)),
+                        found => return Err(wrong(&found)),
+                    }
+                }
+
+                Ok(Value::Bool(true))
+            }
+            ("less", [Value::Number(left), Value::Number(right)]) => Ok(Value::Bool(left < right)),
+            ("before", [Value::Text(left), Value::Text(right)]) => Ok(Value::Bool(left < right)),
+            ("divide", [Value::Number(_), Value::Number(right)]) if *right == 0.0 => {
+                Err(Error::DivideByZero { span })
+            }
+            (operation, [Value::Number(left), Value::Number(right)]) => {
+                Ok(Value::Number(match operation {
+                    "add" => left + right,
+                    "subtract" => left - right,
+                    "multiply" => left * right,
+                    _ => left / right,
+                }))
+            }
+            ("negate", [Value::Number(value)]) => Ok(Value::Number(-value)),
+            (_, values) => Err(match values.first() {
+                Some(found) => wrong(found),
+                None => Error::Unknown {
+                    span,
+                    name: name.to_owned(),
+                },
+            }),
+        }
     }
 
     fn complete(
@@ -506,39 +538,19 @@ fn bind(
     Ok(())
 }
 
-fn same(left: &Value, right: &Value) -> Option<bool> {
+fn intrinsic_named(name: &str) -> Option<&str> {
+    name.strip_prefix(INTRINSIC)?.strip_prefix("::")
+}
+
+fn same(left: &Value, right: &Value) -> bool {
     match (left, right) {
-        (Value::Function { .. }, _) | (_, Value::Function { .. }) => None,
-        (Value::Record(left), Value::Record(right)) => {
-            if left.len() != right.len() {
-                return Some(false);
-            }
-
-            for (name, value) in left {
-                let Some((_, other)) = right.iter().find(|(field, _)| field == name) else {
-                    return Some(false);
-                };
-
-                if !same(value, other)? {
-                    return Some(false);
-                }
-            }
-
-            Some(true)
-        }
         (Value::List(left), Value::List(right)) => {
-            if left.len() != right.len() {
-                return Some(false);
-            }
-
-            for (value, other) in left.iter().zip(right) {
-                if !same(value, other)? {
-                    return Some(false);
-                }
-            }
-
-            Some(true)
+            left.len() == right.len()
+                && left
+                    .iter()
+                    .zip(right)
+                    .all(|(left, right)| same(left, right))
         }
-        (left, right) => Some(left == right),
+        (left, right) => left == right,
     }
 }

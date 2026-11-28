@@ -1,16 +1,16 @@
-use wig_ast::Definition;
+use wig_ast::Item;
 
 pub const ROOT: &str = "";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Module {
     pub name: String,
-    pub definitions: Vec<Definition>,
+    pub items: Vec<Item>,
 }
 
 impl Module {
-    pub fn new(name: String, definitions: Vec<Definition>) -> Self {
-        Self { name, definitions }
+    pub fn new(name: String, items: Vec<Item>) -> Self {
+        Self { name, items }
     }
 
     pub fn is_root(&self) -> bool {

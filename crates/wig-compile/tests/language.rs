@@ -412,11 +412,11 @@ fn a_type_nothing_defines_is_refused() {
 fn a_function_still_waiting_for_an_argument_is_not_a_number() {
     let found = refuse(
         r#"
-        add : Num -> Num -> Num
-        let add a b = a + b
+        plus : Num -> Num -> Num
+        let plus a b = a + b
 
         main : Node
-        let main = box { id = "root", width = add 1, height = 1 } []
+        let main = box { id = "root", width = plus 1, height = 1 } []
         "#,
     );
 

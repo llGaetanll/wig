@@ -1,7 +1,10 @@
+pub mod checked;
 pub mod checker;
 pub mod clash;
 pub mod error;
 pub mod field;
+pub mod frame;
+pub mod instance;
 pub mod lowering;
 pub mod order;
 pub mod row;
@@ -9,8 +12,15 @@ pub mod scheme;
 pub mod solver;
 pub mod ty;
 pub mod typed;
+pub mod wanted;
 
+pub use crate::checked::Checked;
 pub use crate::checker::Checker;
 pub use crate::checker::ENTRY;
+pub use crate::checker::display_class;
 pub use crate::error::Error;
+pub use crate::frame::Frame;
+pub use crate::instance::Instance;
+pub use crate::row::Row;
+pub use crate::ty::Ty;
 pub use crate::typed::Typed;

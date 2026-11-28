@@ -1,3 +1,4 @@
+use crate::entry::Entry;
 use crate::error::Error;
 use crate::room::Room;
 use crate::settings::Settings;
@@ -5,6 +6,7 @@ use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
 use wig_ast::Level;
+use wig_ast::context;
 use wig_ast::level;
 use wig_ast::pattern;
 use wig_ast::punned;
@@ -34,50 +36,10 @@ impl Formatter {
             .cloned()
             .collect();
 
-        let definitions = Parser::new(tokens).definitions()?;
-        let mut out: Vec<String> = Vec::new();
+        let items = Parser::new(tokens).items()?;
+        let entries: Vec<Entry> = items.iter().map(Entry::of).collect();
         let mut at = 0;
-
-        for definition in &definitions {
-            if !out.is_empty() {
-                out.push(String::new());
-            }
-
-            while let Some(comment) = comments.get(at) {
-                if comment.span.start.line >= definition.span.start.line {
-                    break;
-                }
-
-                let next = comments
-                    .get(at + 1)
-                    .map_or(definition.span.start.line, |later| {
-                        later.span.start.line.min(definition.span.start.line)
-                    });
-
-                out.push(comment.token.to_string());
-                at += 1;
-
-                if next > comment.span.end.line + 1 {
-                    out.push(String::new());
-                }
-            }
-
-            out.extend(self.definition(definition));
-
-            if let Some(comment) = comments.get(at) {
-                let trailing = comment.span.start.line == definition.span.end.line
-                    && matches!(comment.token, Token::Comment(_));
-
-                if trailing {
-                    if let Some(last) = out.last_mut() {
-                        last.push(' ');
-                        last.push_str(&comment.token.to_string());
-                    }
-
-                    at += 1;
-                }
-            }
-        }
+        let mut out = self.entries(&entries, &comments, &mut at, 0, usize::MAX);
 
         for comment in &comments[at..] {
             if !out.is_empty() {
@@ -92,11 +54,152 @@ impl Formatter {
         Ok(out.join("\n"))
     }
 
-    fn definition(&self, definition: &Definition) -> Vec<String> {
+    fn entries(
+        &self,
+        entries: &[Entry],
+        comments: &[Spanned],
+        at: &mut usize,
+        depth: usize,
+        until: usize,
+    ) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let pad = self.settings.pad(depth);
+        let mut previous: Option<&Entry> = None;
+
+        for entry in entries {
+            let start = entry.span().start.line;
+            let together = matches!(
+                (previous, entry),
+                (Some(Entry::Method(_)), Entry::Method(_))
+            );
+
+            if !out.is_empty() && !together {
+                out.push(String::new());
+            }
+
+            self.comments_before(comments, at, start, &pad, &mut out);
+            out.extend(self.entry(entry, comments, at, depth));
+
+            if let Some(comment) = comments.get(*at) {
+                let trailing = comment.span.start.line == entry.span().end.line
+                    && matches!(comment.token, Token::Comment(_));
+
+                if trailing {
+                    if let Some(last) = out.last_mut() {
+                        last.push(' ');
+                        last.push_str(&comment.token.to_string());
+                    }
+
+                    *at += 1;
+                }
+            }
+
+            previous = Some(entry);
+        }
+
+        if until != usize::MAX {
+            let before = out.len();
+            self.comments_before(comments, at, until, &pad, &mut out);
+
+            if out.len() > before && before > 0 {
+                out.insert(before, String::new());
+            }
+        }
+
+        out
+    }
+
+    fn comments_before(
+        &self,
+        comments: &[Spanned],
+        at: &mut usize,
+        line: usize,
+        pad: &str,
+        out: &mut Vec<String>,
+    ) {
+        while let Some(comment) = comments.get(*at) {
+            if comment.span.start.line >= line {
+                break;
+            }
+
+            let next = comments
+                .get(*at + 1)
+                .map_or(line, |later| later.span.start.line.min(line));
+
+            out.push(format!("{pad}{}", comment.token));
+            *at += 1;
+
+            if next > comment.span.end.line + 1 {
+                out.push(String::new());
+            }
+        }
+    }
+
+    fn entry(
+        &self,
+        entry: &Entry,
+        comments: &[Spanned],
+        at: &mut usize,
+        depth: usize,
+    ) -> Vec<String> {
+        let pad = self.settings.pad(depth);
+
+        match entry {
+            Entry::Definition(definition) => self.definition(definition, depth),
+            Entry::Method(method) => vec![format!("{pad}{} : {}", method.name, method.signature)],
+            Entry::Class(class) => {
+                let public = if class.public { "pub " } else { "" };
+                let mut inner: Vec<Entry> = class.methods.iter().map(Entry::Method).collect();
+                inner.extend(class.defaults.iter().map(Entry::Definition));
+                inner.sort_by_key(|entry| entry.span().start);
+
+                let mut out = vec![format!(
+                    "{pad}{public}class {} {} where",
+                    class.name, class.var
+                )];
+                out.extend(self.entries(&inner, comments, at, depth + 1, class.span.end.line));
+                out.push(format!("{pad}end"));
+
+                out
+            }
+            Entry::Impl(implementation) => {
+                let inner: Vec<Entry> = implementation
+                    .methods
+                    .iter()
+                    .map(Entry::Definition)
+                    .collect();
+                let mut out = vec![format!(
+                    "{pad}impl {}{} for {} where",
+                    context(&implementation.context),
+                    implementation.class,
+                    implementation.head
+                )];
+                out.extend(self.entries(
+                    &inner,
+                    comments,
+                    at,
+                    depth + 1,
+                    implementation.span.end.line,
+                ));
+                out.push(format!("{pad}end"));
+
+                out
+            }
+        }
+    }
+
+    fn definition(&self, definition: &Definition, depth: usize) -> Vec<String> {
+        let pad = self.settings.pad(depth);
         let mut out: Vec<String> = definition
             .signature
             .iter()
-            .map(|signature| format!("{} : {signature}", definition.name))
+            .map(|signature| {
+                format!(
+                    "{pad}{} : {}{signature}",
+                    definition.name,
+                    context(&definition.constraints)
+                )
+            })
             .collect();
 
         let public = if definition.public { "pub " } else { "" };
@@ -112,14 +215,14 @@ impl Formatter {
         let body = single(&definition.body);
         let whole = format!("{opening} {body}");
 
-        if !breaks(&definition.body) && self.settings.fits(Room::at(0), &whole) {
-            out.push(whole);
+        if !breaks(&definition.body) && self.settings.fits(Room::at(depth), &whole) {
+            out.push(format!("{pad}{whole}"));
 
             return out;
         }
 
-        out.push(opening);
-        out.extend(self.placed(&definition.body, Room::at(1)));
+        out.push(format!("{pad}{opening}"));
+        out.extend(self.placed(&definition.body, Room::at(depth + 1)));
 
         out
     }
@@ -317,6 +420,7 @@ mod tests {
     const UI: &str = include_str!("../../../components/src/ui.wig");
     const MAIN: &str = include_str!("../../../components/src/main.wig");
     const CARD: &str = include_str!("../../../examples/card.wig");
+    const PRELUDE: &str = include_str!("../../wig-prelude/src/prelude.wig");
 
     fn format(source: &str) -> String {
         formatted(Settings::default(), source)
@@ -331,7 +435,7 @@ mod tests {
 
     #[test]
     fn every_wig_file_in_the_repo_is_already_formatted() {
-        for source in [UI, MAIN, CARD] {
+        for source in [UI, MAIN, CARD, PRELUDE] {
             assert_eq!(format(source), source);
         }
     }
@@ -356,6 +460,22 @@ mod tests {
             before.node("main").expect("the tree builds"),
             after.node("main").expect("the tree builds")
         );
+    }
+
+    #[test]
+    fn a_class_and_an_impl_hold_their_members_one_level_in() {
+        let source = "-- mixing\npub class Mix a where mix : a -> a -> Num -> a\n-- halfway\nhalf : a -> a -> a\nlet half a b = mix a b 0.5 end\nimpl Mix a => Mix for [a] where\nlet mix xs ys t = xs -- keeps the first\n-- more later\nend\n";
+        let expected = "-- mixing\npub class Mix a where\n    mix : a -> a -> Num -> a\n    -- halfway\n    half : a -> a -> a\n\n    let half a b = mix a b 0.5\nend\n\nimpl Mix a => Mix for [a] where\n    let mix xs ys t = xs -- keeps the first\n\n    -- more later\nend\n";
+
+        assert_eq!(format(source), expected);
+        assert_eq!(format(expected), expected);
+    }
+
+    #[test]
+    fn constraints_are_written_before_the_type() {
+        let source = "same : (Eq a, Ord a) => a -> a -> Bool\nlet same x y = x == y\n\nnear : Num a => a -> a\nlet near x = x\n";
+
+        assert_eq!(format(source), source);
     }
 
     #[test]

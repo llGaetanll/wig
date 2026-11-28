@@ -18,8 +18,8 @@ fn width(source: &str) -> f64 {
 #[test]
 fn a_definition_given_some_of_its_arguments_waits_for_the_rest() {
     let source = r#"
-        let add a b = a + b
-        let more = add 10
+        let plus a b = a + b
+        let more = plus 10
 
         let main = box { id = "a", width = more 5, height = 1 } []
     "#;
@@ -30,10 +30,10 @@ fn a_definition_given_some_of_its_arguments_waits_for_the_rest() {
 #[test]
 fn a_function_waiting_for_arguments_can_be_passed_on() {
     let source = r#"
-        let add a b = a + b
+        let plus a b = a + b
         let twice f x = f (f x)
 
-        let main = box { id = "a", width = twice (add 3) 1, height = 1 } []
+        let main = box { id = "a", width = twice (plus 3) 1, height = 1 } []
     "#;
 
     assert_eq!(width(source), 7.0);
@@ -53,8 +53,8 @@ fn an_element_can_be_given_its_attributes_and_its_children_later() {
 #[test]
 fn a_function_that_returns_a_function_can_be_given_both_at_once() {
     let source = r#"
-        let add a b = a + b
-        let adder n = add n
+        let plus a b = a + b
+        let adder n = plus n
 
         let main = box { id = "a", width = adder 2 3, height = 1 } []
     "#;
@@ -78,13 +78,10 @@ fn defaults_still_apply_to_a_record_given_early() {
 
 #[test]
 fn functions_waiting_for_arguments_cannot_be_compared() {
-    let source = "let add a b = a + b let odd = add 1 == add 1";
+    let source = "let plus a b = a + b let odd = plus 1 == plus 1";
 
     match compile(&[Source::root(source)]) {
-        Err(err) => assert!(matches!(
-            err.inner(),
-            Error::Check(Check::Incomparable { .. })
-        )),
+        Err(err) => assert!(matches!(err.inner(), Error::Check(Check::NoImpl { .. }))),
         Ok(_) => panic!("the source was accepted"),
     }
 }

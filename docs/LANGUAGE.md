@@ -65,9 +65,9 @@ Arithmetic is `+ - * /` on numbers. Multiplication binds tighter than
 addition, a level runs left to right, and parentheses override both.
 Application binds tighter than every operator, so `half 20 + 4` is
 `(half 20) + 4`: an operator takes values, and application is what makes one.
-There is one number type and no operator is overloaded — `+` is
-`Num -> Num -> Num` and nothing else — which keeps type classes out of the
-language.
+An operator is a method of a class in the prelude: `+` is `add`, `-` is `sub`,
+`*` is `mul`, `/` is `div` and a prefix `-` is `neg`, all of the class `Num`,
+whose only impl is the type `Num`. See [Classes](#classes).
 
 A `-` where a value is expected negates, as in `{ x = -4 }` or `2 - -3`. In
 argument position it cannot: nothing in the grammar depends on whitespace, so
@@ -78,15 +78,13 @@ reason.
 Dividing by zero is an error with a line and a column rather than an infinity.
 
 `true` and `false` are a `Bool`, and are keywords, so nothing can define them
-again. `<`, `<=`, `>` and `>=` compare numbers and nothing else, for the same
-reason `+` adds them and nothing else. `==` and `!=` take any two values of the
-same type, `a -> a -> Bool`: that is one rule for every type rather than one
-per type, so it is polymorphic without being overloaded and needs no type
-class. Records are equal when their fields are, whatever order they were
-written in. Two functions have no answer to whether they are equal, so
-comparing them is refused, by the checker when it can tell and when the
-program runs when it cannot. `&&`, `||` and a prefix `!` are logic, and `&&`
-and `||` stop as soon as their left side has decided.
+again. `==` is `eq` of the class `Eq`, and `!=` is its negation. Numbers,
+booleans, strings, colours and nodes have an impl, and so does a list whose
+items do. `<` and `<=` are `lt` and `le` of `Ord`, which numbers and strings
+have, and `a > b` is `b < a`. Records have no impls at all, so comparing two is
+refused, and so is comparing two functions, which have no answer to whether
+they are equal. `&&`, `||` and a prefix `!` are logic, built in rather than
+methods, and `&&` and `||` stop as soon as their left side has decided.
 
 Comparisons bind looser than arithmetic and tighter than logic, so
 `1 + 1 == 2 && 2 < 3` means what it says. They do not chain: `1 < n < 3` is
@@ -128,14 +126,14 @@ which is Haskell's answer too. A file is not an expression either: it is a
 module, and a module is a namespace rather than a value.
 
 A function given fewer arguments than it takes is a function waiting for the
-rest. `add 10` is `Num -> Num`, and can be named, passed on or given its last
-argument later:
+rest. `plus 10` is `Num -> Num`, and can be named, passed on or given its
+last argument later:
 
 ```wig
-let add a b = a + b
+let plus a b = a + b
 let twice f x = f (f x)
 
-let main = box { id = "a", width = twice (add 3) 1, height = 1 } []
+let main = box { id = "a", width = twice (plus 3) 1, height = 1 } []
 ```
 
 That is partial application, and it is how wig has functions that remember
@@ -144,13 +142,14 @@ name; one waiting for arguments is that name and the arguments it has been
 given so far. An element waits the same way, so `box { .. }` alone is a
 function from children to a node. A function given more arguments than it
 takes passes the rest to what it returns, which is what lets
-`let adder n = add n` be called as `adder 2 3`.
+`let adder n = plus n` be called as `adder 2 3`. A method waits the same way,
+so `eq 2` is a function asking whether its argument is 2.
 
 Present: records, field access, lists, arithmetic, booleans, comparisons,
 conditionals, application, partial application, defaults, type inference with
-row-polymorphic records, type variables in signatures, modules. Absent: local
-bindings, state, effects, pattern matching, an import statement, lambdas,
-tuples, optional fields, `Option`, named types, and any way to pipe.
+row-polymorphic records, type variables in signatures, modules, classes.
+Absent: local bindings, state, effects, pattern matching, an import statement,
+lambdas, tuples, optional fields, `Option`, named types, and any way to pipe.
 
 `tree-sitter-wig/install.sh` builds the parser and points neovim at it without
 writing anything into the neovim config.
@@ -217,8 +216,9 @@ Every definition is checked before a program runs. What that catches: a
 body that is not what its signature promises, a field given that the type it
 is checked against does not declare, a missing field with no default,
 arithmetic on a colour, a value given an argument as though it were a
-function, an attribute of the wrong type, a type name nothing defines, and a
-type that would have to contain itself. What it cannot: a definition in terms
+function, an attribute of the wrong type, a type name nothing defines, a
+type that would have to contain itself, and a method used at a type with no
+impl of its class. What it cannot: a definition in terms
 of itself and a division by zero, both of which wait for evaluation.
 
 Inference moves some errors from where a mistake is made to where it shows.
@@ -280,7 +280,85 @@ impossible. Definitions within one module may still use each other in any
 order.
 
 `box` and `text` are visible from every module without a path, and nothing
-may define them again.
+may define them again. Nor may anything define a name the prelude does, since
+the prelude is seen from every module too.
+
+## Classes
+
+A class names operations that several types provide in their own way. An
+impl says how one type provides them:
+
+```wig
+pub class Mix a where
+    mix : a -> a -> Num -> a
+    half : a -> a -> a
+
+    let half a b = mix a b 0.5
+end
+
+impl Mix for Num where
+    let mix a b t = a + (b - a) * t
+end
+
+impl Mix for Color where
+    let mix a b t = if t < 0.5 then a else b
+end
+```
+
+A class has one type variable, and every method's type must mention it. A
+method may have a default, written as an equation inside the class, which an
+impl uses unless it defines the method itself. An impl must define every method
+that has no default and nothing else. `where` and `end` mark where a class or
+impl starts and stops, so the body of one is not read by its indentation, and
+the grammar still has no layout rule.
+
+A function that uses a method needs whatever its type is to have an impl, and
+inference works that out like any other part of its type:
+
+```wig
+let fade from to t = mix from to t
+```
+
+`fade` is `Mix a => a -> a -> Num -> a`. A signature may say the same thing,
+and a signature that leaves the constraint out is refused, since it promises
+`fade` works on every type. Several constraints go in parentheses:
+`(Eq a, Mix a) => ..`. A list can have an impl that needs one of its items,
+`impl Mix a => Mix for [a]`, which is how `[[1], [2]] == [[1], [2]]` works.
+
+An impl is for a type with a name, `Num`, `Str`, `Bool`, `Color` and `Node`,
+or for a list `[a]`. It is never for a record: a record is a convenience for
+writing arguments, not a type anyone declares, and two records with the same
+fields are the same type wherever they are written. A type has at most one
+impl of a class in the whole project. An impl has no name and no `pub`: it holds
+wherever its class is seen, the way an impl of a trait does in Rust. There is
+only one project, so there is no need for Rust's rule about where an impl may
+be written, and an impl may sit in any module, beside its class, beside the
+type or neither.
+
+A class and its methods are names in their module like any other, private
+unless the class says `pub`, and are reached through a path:
+`impl anim::Mix for Str`, `anim::mix a b 0.5`. The prelude is a module seen
+from every module without a path. It holds `Eq`, `Ord` and `Num` and their
+impls, and the operators are their methods.
+
+Nothing is decided while the program runs. The compiler makes a copy of each
+function for each type it is used at, starting from the definitions that are
+not polymorphic, and each copy calls the impl of its own type directly. That is
+what Rust does with generics, and it is why a method can be chosen by the type
+it returns:
+
+```wig
+class Zero a where
+    zero : a
+end
+```
+
+`zero + 5` uses the impl for `Num` and `{ id = zero }` the one for `Str`,
+though neither is given anything to look at. The price is that something has
+to decide the type. `zero == zero` is refused, because nothing says which
+`zero` is meant, and so is `[] == []`. A function that calls itself at a type
+that grows, like `grow x = grow [x]`, is refused too, since it would need a
+copy for every size of list.
 
 ## What writing components asked for
 

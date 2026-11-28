@@ -1,8 +1,13 @@
 use std::collections::HashMap;
 use std::collections::HashSet;
 
+use wig_ast::Constraint;
 use wig_ast::Type;
 use wig_ast::TypeField;
+use wig_ast::context as context_of;
+use wig_lex::Span;
+
+use crate::checker::display_class;
 
 use crate::clash::Clash;
 use crate::field::Field;
@@ -284,11 +289,16 @@ impl Solver {
         Scheme {
             types,
             rows,
+            constraints: Vec::new(),
             ty: self.resolve(ty),
         }
     }
 
     pub fn instantiate(&mut self, scheme: &Scheme) -> Ty {
+        self.instantiated(scheme).0
+    }
+
+    pub fn instantiated(&mut self, scheme: &Scheme) -> (Ty, HashMap<usize, Ty>) {
         let types: HashMap<usize, Ty> = scheme.types.iter().map(|id| (*id, self.fresh())).collect();
         let rows: HashMap<usize, usize> = scheme
             .rows
@@ -296,19 +306,27 @@ impl Solver {
             .map(|id| (*id, self.fresh_row()))
             .collect();
 
-        substitute(&scheme.ty, &types, &rows)
+        (substitute(&scheme.ty, &types, &rows), types)
+    }
+
+    pub fn rigid_name(&self, id: usize) -> Option<&str> {
+        self.rigid.get(&id).map(String::as_str)
     }
 
     pub fn show(&self, ty: &Ty) -> String {
+        self.show_constrained(ty, &[])
+    }
+
+    pub fn show_constrained(&self, ty: &Ty, constraints: &[(String, usize)]) -> String {
         let resolved = self.resolve(ty);
         let mut types = Vec::new();
         let mut rows = Vec::new();
         self.free(&resolved, &mut types, &mut rows);
 
-        let taken: HashSet<&str> = self
-            .rigid
-            .values()
-            .chain(self.rigid_rows.values())
+        let taken: HashSet<&str> = types
+            .iter()
+            .filter_map(|id| self.rigid.get(id))
+            .chain(rows.iter().filter_map(|id| self.rigid_rows.get(id)))
             .map(String::as_str)
             .collect();
         let names = |ids: &[usize], rigid: &HashMap<usize, String>, pool: &str| {
@@ -327,8 +345,23 @@ impl Solver {
 
         let types = names(&types, &self.rigid, TYPE_NAMES);
         let rows = names(&rows, &self.rigid_rows, ROW_NAMES);
+        let context: Vec<Constraint> = constraints
+            .iter()
+            .map(|(class, var)| Constraint {
+                class: display_class(class).to_owned(),
+                var: match self.shallow(&Ty::Var(*var)) {
+                    Ty::Var(id) => types.get(&id).cloned().unwrap_or_default(),
+                    found => written(&found, &types, &rows).to_string(),
+                },
+                span: Span::default(),
+            })
+            .collect();
 
-        written(&resolved, &types, &rows).to_string()
+        format!(
+            "{}{}",
+            context_of(&context),
+            written(&resolved, &types, &rows)
+        )
     }
 }
 

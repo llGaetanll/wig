@@ -1,0 +1,62 @@
+pub class Eq a where
+    eq : a -> a -> Bool
+end
+
+pub class Ord a where
+    lt : a -> a -> Bool
+    le : a -> a -> Bool
+
+    let le a b = !lt b a
+end
+
+pub class Num a where
+    add : a -> a -> a
+    sub : a -> a -> a
+    mul : a -> a -> a
+    div : a -> a -> a
+    neg : a -> a
+end
+
+impl Eq for Num where
+    let eq a b = intrinsic::same a b
+end
+
+impl Eq for Bool where
+    let eq a b = intrinsic::same a b
+end
+
+impl Eq for Str where
+    let eq a b = intrinsic::same a b
+end
+
+impl Eq for Color where
+    let eq a b = intrinsic::same a b
+end
+
+impl Eq for Node where
+    let eq a b = intrinsic::same a b
+end
+
+impl Eq a => Eq for [a] where
+    let eq xs ys = intrinsic::same_by eq xs ys
+end
+
+impl Ord for Num where
+    let lt a b = intrinsic::less a b
+end
+
+impl Ord for Str where
+    let lt a b = intrinsic::before a b
+end
+
+impl Num for Num where
+    let add a b = intrinsic::add a b
+
+    let sub a b = intrinsic::subtract a b
+
+    let mul a b = intrinsic::multiply a b
+
+    let div a b = intrinsic::divide a b
+
+    let neg a = intrinsic::negate a
+end

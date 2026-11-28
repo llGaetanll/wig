@@ -30,6 +30,12 @@ pub enum Error {
     Chained {
         span: Span,
     },
+    PublicImpl {
+        span: Span,
+    },
+    PublicMember {
+        span: Span,
+    },
 }
 
 impl Error {
@@ -40,7 +46,9 @@ impl Error {
             | Self::NoEquation { span, .. }
             | Self::PublicSignature { span, .. }
             | Self::LetSignature { span, .. }
-            | Self::Chained { span } => *span,
+            | Self::Chained { span }
+            | Self::PublicImpl { span }
+            | Self::PublicMember { span } => *span,
         }
     }
 }
@@ -72,6 +80,18 @@ impl Display for Error {
                 write!(
                     f,
                     "{span}: comparisons do not chain; join them with && instead"
+                )
+            }
+            Self::PublicImpl { span } => {
+                write!(
+                    f,
+                    "{span}: an impl holds wherever its class is seen, so it cannot be pub"
+                )
+            }
+            Self::PublicMember { span } => {
+                write!(
+                    f,
+                    "{span}: what a class or impl holds is as public as the class"
                 )
             }
         }

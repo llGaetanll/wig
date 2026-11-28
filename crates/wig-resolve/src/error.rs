@@ -39,6 +39,37 @@ pub enum Error {
     Cycle {
         modules: Vec<String>,
     },
+    Prelude {
+        span: Span,
+        name: String,
+    },
+    UnknownClass {
+        span: Span,
+        name: String,
+    },
+    NotMethod {
+        span: Span,
+        class: String,
+        name: String,
+    },
+    Missing {
+        span: Span,
+        class: String,
+        method: String,
+    },
+    Head {
+        span: Span,
+        head: String,
+    },
+    ConstraintVar {
+        span: Span,
+        var: String,
+    },
+    MethodVar {
+        span: Span,
+        method: String,
+        var: String,
+    },
 }
 
 impl Error {
@@ -50,7 +81,14 @@ impl Error {
             | Self::Private { span, .. }
             | Self::Duplicate { span, .. }
             | Self::Element { span, .. }
-            | Self::PublicInRoot { span, .. } => Some(*span),
+            | Self::PublicInRoot { span, .. }
+            | Self::Prelude { span, .. }
+            | Self::UnknownClass { span, .. }
+            | Self::NotMethod { span, .. }
+            | Self::Missing { span, .. }
+            | Self::Head { span, .. }
+            | Self::ConstraintVar { span, .. }
+            | Self::MethodVar { span, .. } => Some(*span),
             Self::Cycle { .. } => None,
         }
     }
@@ -82,6 +120,31 @@ impl Display for Error {
                 let names: Vec<&str> = modules.iter().map(|name| display(name)).collect();
 
                 write!(f, "modules cannot use each other: {}", names.join(" -> "))
+            }
+            Self::Prelude { span, name } => {
+                write!(f, "{span}: {name} is already defined by the prelude")
+            }
+            Self::UnknownClass { span, name } => write!(f, "{span}: no class is called {name}"),
+            Self::NotMethod { span, class, name } => {
+                write!(f, "{span}: {class} has no method called {name}")
+            }
+            Self::Missing {
+                span,
+                class,
+                method,
+            } => write!(f, "{span}: this impl of {class} does not define {method}"),
+            Self::Head { span, head } => write!(
+                f,
+                "{span}: an impl is for a named type or a list like [a], not {head}"
+            ),
+            Self::ConstraintVar { span, var } => {
+                write!(
+                    f,
+                    "{span}: {var} is constrained but the type never mentions it"
+                )
+            }
+            Self::MethodVar { span, method, var } => {
+                write!(f, "{span}: the type of {method} must mention {var}")
             }
         }
     }

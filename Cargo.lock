@@ -1179,6 +1179,8 @@ dependencies = [
  "wig-ast",
  "wig-elements",
  "wig-lex",
+ "wig-prelude",
+ "wig-resolve",
 ]
 
 [[package]]
@@ -1223,7 +1225,9 @@ dependencies = [
  "wig-check",
  "wig-eval",
  "wig-lex",
+ "wig-mono",
  "wig-parse",
+ "wig-prelude",
  "wig-resolve",
  "wig-tree",
 ]
@@ -1259,6 +1263,7 @@ dependencies = [
  "wig-ast",
  "wig-elements",
  "wig-lex",
+ "wig-prelude",
  "wig-tree",
 ]
 
@@ -1318,11 +1323,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "wig-mono"
+version = "0.1.0"
+dependencies = [
+ "wig-ast",
+ "wig-check",
+ "wig-lex",
+ "wig-prelude",
+ "wig-resolve",
+]
+
+[[package]]
 name = "wig-parse"
 version = "0.1.0"
 dependencies = [
  "wig-ast",
  "wig-lex",
+]
+
+[[package]]
+name = "wig-prelude"
+version = "0.1.0"
+dependencies = [
+ "wig-ast",
 ]
 
 [[package]]
@@ -1343,6 +1366,7 @@ dependencies = [
  "wig-ast",
  "wig-elements",
  "wig-lex",
+ "wig-prelude",
 ]
 
 [[package]]

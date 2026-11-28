@@ -62,6 +62,7 @@ impl Lexer {
 
         match found {
             '=' if self.look(1) == Some('=') => Ok(self.double(Token::EqualEqual)),
+            '=' if self.look(1) == Some('>') => Ok(self.double(Token::FatArrow)),
             '=' => Ok(self.single(Token::Equals)),
             '!' if self.look(1) == Some('=') => Ok(self.double(Token::BangEqual)),
             '!' => Ok(self.single(Token::Bang)),
@@ -220,6 +221,11 @@ impl Lexer {
             "else" => Token::Else,
             "true" => Token::True,
             "false" => Token::False,
+            "class" => Token::Class,
+            "impl" => Token::Impl,
+            "for" => Token::For,
+            "where" => Token::Where,
+            "end" => Token::End,
             _ if word.starts_with(char::is_uppercase) => Token::TypeIdentifier(word),
             _ => Token::Identifier(word),
         }

@@ -54,12 +54,14 @@ ones before it:
 | `wig-tree` | the vocabulary: `Color`, `Style`, `Node` — what a program makes |
 | `wig-lex` | source to tokens, with places, spans, and comments kept |
 | `wig-ast` | the tree a program parses to, and its one-line spelling |
-| `wig-parse` | tokens to definitions |
+| `wig-prelude` | the module every module sees: `Eq`, `Ord`, `Num`, and what their impls call |
+| `wig-parse` | tokens to definitions, classes and impls |
 | `wig-resolve` | a name to the module that defines it, and whether it may be used there |
 | `wig-elements` | what `box` and `text` take, as ordinary signatures |
 | `wig-check` | the type of every definition, inferred, and checked against any signature |
+| `wig-mono` | a copy of each polymorphic function per type it is used at, with its methods chosen |
 | `wig-eval` | definitions to a `Node` |
-| `wig-compile` | the five of them in order, and the file each error is in |
+| `wig-compile` | the six of them in order, and the file each error is in |
 | `wig-ir` | a checked program as stored on disk, and the store it lives in |
 | `wig-fmt` | definitions back to text |
 | `wig-project` | a project on disk: its manifest, and its files as modules |
