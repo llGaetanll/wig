@@ -13,6 +13,7 @@ use wig_backend::Backend;
 use wig_eval::Program;
 use wig_gtk::GtkBackend;
 use wig_ir::Store;
+use wig_layout::layout;
 
 use crate::error::Error;
 use crate::request::Request;
@@ -84,6 +85,7 @@ impl Daemon {
         let ir = self.store.get(name).map_err(|err| err.to_string())?;
         let program = Program::new(ir.definitions).map_err(|err| err.to_string())?;
         let tree = program.node(&ir.entry).map_err(|err| err.to_string())?;
+        let placed = layout(&tree).map_err(|err| err.to_string())?;
 
         let backend = match self.loaded.get_mut(name) {
             Some(backend) => backend,
@@ -93,7 +95,7 @@ impl Daemon {
             }
         };
 
-        backend.render(&tree);
+        backend.render(&placed);
         info!(name, "loaded");
 
         Ok(())

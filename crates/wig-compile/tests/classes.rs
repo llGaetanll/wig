@@ -7,6 +7,7 @@ use wig_lex::Place;
 use wig_mono::Error as Mono;
 use wig_resolve::Error as Resolve;
 use wig_tree::Node;
+use wig_tree::Size;
 
 const SIZE: &str = r#"
     class Size a where
@@ -39,11 +40,8 @@ fn tree(sources: &[Source]) -> Node {
     }
 }
 
-fn width(source: &str) -> f64 {
-    tree(&[Source::root(source)])
-        .style
-        .width
-        .unwrap_or_default()
+fn width(source: &str) -> Size {
+    tree(&[Source::root(source)]).style.width
 }
 
 fn refused(source: &str) -> Error {
@@ -61,22 +59,22 @@ fn with_size(main: &str) -> String {
 fn each_type_uses_its_own_impl() {
     let source = with_size(
         r#"
-        let main = box { id = "a", width = size 4 + size "abc", height = 1 } []
+        let main = box { id = "a", width = px (size 4 + size "abc"), height = px 1 } []
     "#,
     );
 
-    assert_eq!(width(&source), 7.0);
+    assert_eq!(width(&source), Size::Px(7.0));
 }
 
 #[test]
 fn a_method_an_impl_leaves_out_uses_the_class_default() {
     let source = with_size(
         r#"
-        let main = box { id = "a", width = double 5 + double "x", height = 1 } []
+        let main = box { id = "a", width = px (double 5 + double "x"), height = px 1 } []
     "#,
     );
 
-    assert_eq!(width(&source), 110.0);
+    assert_eq!(width(&source), Size::Px(110.0));
 }
 
 #[test]
@@ -85,11 +83,11 @@ fn a_function_over_any_sized_type_is_specialised_for_each() {
         r#"
         let both x y = size x + size y
 
-        let main = box { id = "a", width = both 1 2 + both "a" 2, height = 1 } []
+        let main = box { id = "a", width = px (both 1 2 + both "a" 2), height = px 1 } []
     "#,
     );
 
-    assert_eq!(width(&source), 8.0);
+    assert_eq!(width(&source), Size::Px(8.0));
 }
 
 #[test]
@@ -107,13 +105,13 @@ fn a_method_can_be_chosen_by_the_type_it_returns() {
             let zero = "zero"
         end
 
-        let main = box { id = zero, width = zero + 5, height = 1 } []
+        let main = box { id = zero, width = px (zero + 5), height = px 1 } []
     "#;
 
     let built = tree(&[Source::root(source)]);
 
     assert_eq!(built.id, "zero");
-    assert_eq!(built.style.width, Some(5.0));
+    assert_eq!(built.style.width, Size::Px(5.0));
 }
 
 #[test]
@@ -121,10 +119,10 @@ fn a_method_waits_for_its_arguments_like_any_function() {
     let source = r#"
         let apply f x = f x
 
-        let main = box { id = "a", width = if apply (eq 2) 2 then 1 else 0, height = 1 } []
+        let main = box { id = "a", width = px (if apply (eq 2) 2 then 1 else 0), height = px 1 } []
     "#;
 
-    assert_eq!(width(source), 1.0);
+    assert_eq!(width(source), Size::Px(1.0));
 }
 
 #[test]
@@ -132,12 +130,12 @@ fn operators_are_the_prelude_methods() {
     let source = r#"
         let main = box {
             id = "a",
-            width = if 3 > 2 && 2 >= 2 && 2 <= 2 && !(2 < 2) && -1 < 0 then 10 / 2 - 1 else 0,
-            height = 1
+            width = px (if 3 > 2 && 2 >= 2 && 2 <= 2 && !(2 < 2) && -1 < 0 then 10 / 2 - 1 else 0),
+            height = px 1
         } []
     "#;
 
-    assert_eq!(width(source), 4.0);
+    assert_eq!(width(source), Size::Px(4.0));
 }
 
 #[test]
@@ -146,10 +144,10 @@ fn a_signature_states_its_constraints() {
         same : Eq a => a -> a -> Bool
         let same x y = x == y
 
-        let main = box { id = "a", width = if same "x" "x" then 1 else 0, height = 1 } []
+        let main = box { id = "a", width = px (if same "x" "x" then 1 else 0), height = px 1 } []
     "#;
 
-    assert_eq!(width(source), 1.0);
+    assert_eq!(width(source), Size::Px(1.0));
 }
 
 #[test]
@@ -214,7 +212,7 @@ fn a_function_calling_itself_at_a_growing_type_is_refused() {
         grow : Eq a => a -> Bool
         let grow x = grow [x]
 
-        let main = box { id = "a", width = if grow 1 then 1 else 0, height = 1 } []
+        let main = box { id = "a", width = px (if grow 1 then 1 else 0), height = px 1 } []
     "#;
 
     assert!(matches!(
@@ -285,7 +283,7 @@ fn a_class_and_its_methods_are_used_through_their_module() {
 
         let fade from to t = anim::mix from to t
 
-        let main = box { id = fade "a" "b" 1, width = fade 0 10 0.5, height = 1 } []
+        let main = box { id = fade "a" "b" 1, width = px (fade 0 10 0.5), height = px 1 } []
     "#;
 
     let built = tree(&[
@@ -294,7 +292,7 @@ fn a_class_and_its_methods_are_used_through_their_module() {
     ]);
 
     assert_eq!(built.id, "b");
-    assert_eq!(built.style.width, Some(5.0));
+    assert_eq!(built.style.width, Size::Px(5.0));
 }
 
 #[test]
@@ -315,7 +313,8 @@ fn a_private_class_cannot_be_used_elsewhere() {
 
 #[test]
 fn hovering_shows_the_constraints_a_definition_needs() {
-    let source = "let same x y = x == y\nlet main = box { id = \"a\", width = 1, height = 1 } []";
+    let source =
+        "let same x y = x == y\nlet main = box { id = \"a\", width = px 1, height = px 1 } []";
     let (_, analysis) = match analyse(&[Source::root(source)]) {
         Ok(found) => found,
         Err(err) => panic!("{err}"),

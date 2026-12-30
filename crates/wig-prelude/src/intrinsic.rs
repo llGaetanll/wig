@@ -2,8 +2,9 @@ use wig_ast::Type;
 
 pub const INTRINSIC: &str = "intrinsic";
 
-pub const INTRINSICS: [&str; 9] = [
-    "same", "same_by", "less", "before", "add", "subtract", "multiply", "divide", "negate",
+pub const INTRINSICS: [&str; 17] = [
+    "same", "same_by", "less", "before", "add", "subtract", "multiply", "divide", "negate", "auto",
+    "px", "down", "over", "start", "center", "finish", "stretch",
 ];
 
 pub fn intrinsic(name: &str) -> Option<Type> {
@@ -22,6 +23,10 @@ pub fn intrinsic(name: &str) -> Option<Type> {
         "before" => binary(named("Str"), named("Bool")),
         "add" | "subtract" | "multiply" | "divide" => binary(named("Num"), named("Num")),
         "negate" => to(named("Num"), named("Num")),
+        "auto" => named("Size"),
+        "px" => to(named("Num"), named("Size")),
+        "down" | "over" => named("Direction"),
+        "start" | "center" | "finish" | "stretch" => named("Align"),
         _ => return None,
     })
 }

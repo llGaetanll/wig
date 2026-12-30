@@ -2,10 +2,14 @@ use std::collections::HashMap;
 use std::collections::HashSet;
 
 use wig_ast::Constraint;
+use wig_ast::Expr;
+use wig_ast::Kind;
 use wig_ast::Type;
 use wig_ast::TypeField;
 use wig_ast::context as context_of;
 use wig_lex::Span;
+use wig_prelude::INTRINSIC;
+use wig_prelude::MODULE as PRELUDE;
 
 use crate::checker::display_class;
 
@@ -420,11 +424,23 @@ fn written(ty: &Ty, types: &HashMap<usize, String>, rows: &HashMap<usize, String
                 .map(|(name, field)| TypeField {
                     name: name.clone(),
                     of: written(&field.of, types, rows),
-                    default: field.default.clone(),
+                    default: field.default.as_ref().map(bare),
                 })
                 .collect(),
             row.rest
                 .map(|rest| rows.get(&rest).cloned().unwrap_or_default()),
         ),
     }
+}
+
+fn bare(default: &Expr) -> Expr {
+    let mut default = default.clone();
+
+    if let Kind::Name(name) = &mut default.kind
+        && let Some((INTRINSIC | PRELUDE, last)) = name.rsplit_once("::")
+    {
+        *name = last.to_owned();
+    }
+
+    default
 }

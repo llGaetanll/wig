@@ -3,6 +3,7 @@ use wig_compile::Error;
 use wig_compile::Program;
 use wig_compile::Source;
 use wig_compile::compile;
+use wig_tree::Size;
 
 fn accepted(source: &str) -> Program {
     match compile(&[Source::root(source)]) {
@@ -26,14 +27,14 @@ fn a_component_needs_no_signature() {
     let program = accepted(
         r#"
         let swatch { id, fill } =
-            box { id, width = 96, height = 64, background = fill } []
+            box { id, width = px 96, height = px 64, background = fill } []
 
         let main = swatch { id = "s", fill = #c84b31 }
         "#,
     );
     let tree = program.node("main").expect("the tree builds");
 
-    assert_eq!(tree.style.width, Some(96.0));
+    assert_eq!(tree.style.width, Size::Px(96.0));
 }
 
 #[test]
@@ -43,14 +44,14 @@ fn a_field_is_read_from_any_record_that_has_it() {
         let wide r = r.width
 
         let main =
-            box { id = "a", width = wide { width = 3 }, height = wide { width = 4, depth = 1 } } []
+            box { id = "a", width = px (wide { width = 3 }), height = px (wide { width = 4, depth = 1 }) } []
         "#,
     );
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(
         (tree.style.width, tree.style.height),
-        (Some(3.0), Some(4.0))
+        (Size::Px(3.0), Size::Px(4.0))
     );
 }
 
@@ -86,7 +87,7 @@ fn a_signature_may_leave_a_record_open() {
         wide : { width : Num | r } -> Num
         let wide r = r.width
 
-        let main = box { id = "a", width = wide { width = 3, height = 1 }, height = 1 } []
+        let main = box { id = "a", width = px (wide { width = 3, height = 1 }), height = px 1 } []
         "#,
     );
 }
@@ -97,7 +98,7 @@ fn a_field_the_record_given_does_not_have_is_refused_where_it_is_given() {
         r#"
         let wide r = r.width
 
-        let main = box { id = "a", width = wide { height = 3 }, height = 1 } []
+        let main = box { id = "a", width = px (wide { height = 3 }), height = px 1 } []
         "#,
     );
 
@@ -108,7 +109,7 @@ fn a_field_the_record_given_does_not_have_is_refused_where_it_is_given() {
 fn a_field_taken_apart_must_be_given() {
     let found = refused(
         r#"
-        let swatch { id, fill } = box { id, width = 1, height = 1, background = fill } []
+        let swatch { id, fill } = box { id, width = px 1, height = px 1, background = fill } []
 
         let main = swatch { id = "s", fil = #fff }
         "#,
@@ -122,7 +123,7 @@ fn a_default_still_applies_through_a_definition_without_a_signature() {
     let program = accepted(
         r#"
         tile : { id : Str, radius : Num = 16 } -> Node
-        let tile { id, radius } = box { id, radius, width = 1, height = 1 } []
+        let tile { id, radius } = box { id, radius, width = px 1, height = px 1 } []
 
         let card { id } = tile { id }
 
@@ -147,7 +148,7 @@ fn definitions_that_use_each_other_are_inferred_together() {
         let one n = two n
         let two n = one n
 
-        let main = box { id = "a", width = one 1, height = 1 } []
+        let main = box { id = "a", width = px (one 1), height = px 1 } []
         "#,
     );
 }
@@ -165,7 +166,7 @@ fn an_empty_list_takes_its_type_from_where_it_is_used() {
         r#"
         let nothing = []
 
-        let main = box { id = "a", width = 1, height = 1 } nothing
+        let main = box { id = "a", width = px 1, height = px 1 } nothing
         "#,
     );
 
@@ -199,7 +200,7 @@ fn main_may_be_a_node_without_saying_so() {
 
 #[test]
 fn a_main_that_is_a_function_is_refused() {
-    let found = refused(r#"let main n = box { id = "b", width = n, height = n } []"#);
+    let found = refused(r#"let main n = box { id = "b", width = px n, height = px n } []"#);
 
     assert!(matches!(found, Check::Entry { .. }));
 }

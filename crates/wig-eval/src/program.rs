@@ -14,7 +14,10 @@ use wig_elements::signature;
 use wig_lex::Span;
 use wig_prelude::INTRINSIC;
 use wig_prelude::intrinsic;
+use wig_tree::Align;
+use wig_tree::Direction;
 use wig_tree::Node;
+use wig_tree::Size;
 
 pub struct Program {
     definitions: HashMap<String, Definition>,
@@ -219,6 +222,12 @@ impl Program {
             return Ok(value.clone());
         }
 
+        if let Some(found) = intrinsic_named(name)
+            && self.arity(name) == Some(0)
+        {
+            return self.intrinsic(found, Vec::new(), span, running);
+        }
+
         if ELEMENTS.contains(&name) || intrinsic_named(name).is_some() {
             return Ok(Value::Function {
                 name: name.to_owned(),
@@ -409,6 +418,14 @@ impl Program {
                 }))
             }
             ("negate", [Value::Number(value)]) => Ok(Value::Number(-value)),
+            ("auto", []) => Ok(Value::Size(Size::Auto)),
+            ("px", [Value::Number(size)]) => Ok(Value::Size(Size::Px(*size))),
+            ("down", []) => Ok(Value::Direction(Direction::Down)),
+            ("over", []) => Ok(Value::Direction(Direction::Over)),
+            ("start", []) => Ok(Value::Align(Align::Start)),
+            ("center", []) => Ok(Value::Align(Align::Center)),
+            ("finish", []) => Ok(Value::Align(Align::Finish)),
+            ("stretch", []) => Ok(Value::Align(Align::Stretch)),
             (_, values) => Err(match values.first() {
                 Some(found) => wrong(found),
                 None => Error::Unknown {
@@ -435,15 +452,19 @@ impl Program {
         };
 
         for field in fields {
+            if let Some(at) = given.iter().position(|(name, _)| *name == field.name) {
+                let value = std::mem::replace(&mut given[at].1, Value::Bool(false));
+                given[at].1 = self.complete(value, &field.of, running)?;
+
+                continue;
+            }
+
             let Some(default) = &field.default else {
                 continue;
             };
 
-            if given.iter().any(|(name, _)| *name == field.name) {
-                continue;
-            }
-
             let value = self.eval(default, &mut Vec::new(), running)?;
+            let value = self.complete(value, &field.of, running)?;
             given.push((field.name.clone(), value));
         }
 

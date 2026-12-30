@@ -10,7 +10,7 @@ let twice n = n * 2
 "#;
 
 const UI: &str = r#"pub let card { id, side } =
-    box { id, width = side, height = side } []
+    box { id, width = px side, height = px side } []
 
 let same x = x
 "#;

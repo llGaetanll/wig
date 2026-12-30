@@ -1,5 +1,5 @@
-use wig_tree::Node;
+use wig_tree::Placed;
 
 pub trait Backend {
-    fn render(&mut self, root: &Node);
+    fn render(&mut self, root: &Placed);
 }

@@ -8,6 +8,7 @@ wig-backend.workspace = true
 wig-eval.workspace = true
 wig-gtk.workspace = true
 wig-ir.workspace = true
+wig-layout.workspace = true
 async-channel.workspace = true
 gtk.workspace = true
 serde.workspace = true

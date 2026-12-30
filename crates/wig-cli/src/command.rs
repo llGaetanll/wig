@@ -41,10 +41,15 @@ pub enum Command {
         #[arg(default_value = "wig.svg")]
         path: PathBuf,
     },
-    /// Draw the demo tree through both backends and diff them
+    /// Draw the demo tree, or a project, through both backends and diff them
     Compare {
         #[arg(default_value = "compare")]
         dir: PathBuf,
+        /// A project, or a single file, to draw instead of the demo
+        #[arg(long)]
+        path: Option<PathBuf>,
+        #[arg(long, default_value = "main")]
+        entry: String,
     },
     /// Write the demo animation as SVG frames
     Animate {

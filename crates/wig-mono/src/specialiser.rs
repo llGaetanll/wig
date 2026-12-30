@@ -350,6 +350,12 @@ impl<'a> Specialiser<'a> {
                 then: Box::new(self.expr(then, owner, substitution)?),
                 otherwise: Box::new(self.expr(otherwise, owner, substitution)?),
             },
+            (Kind::Name(name), None) => Kind::Name(
+                self.definitions
+                    .get(name)
+                    .and_then(forwarded)
+                    .unwrap_or_else(|| name.clone()),
+            ),
             (kind, _) => kind.clone(),
         };
 

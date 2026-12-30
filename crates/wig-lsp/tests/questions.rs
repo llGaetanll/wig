@@ -16,7 +16,7 @@ use wig_lsp::RequestIdEditor;
 use wig_lsp::RequestIdProject;
 
 const MAIN: &str = "let main = ui::card { id = \"c\" }\n";
-const UI: &str = "pub let card { id } =\n    box { id, width = 1, height = 1 } []\n";
+const UI: &str = "pub let card { id } =\n    box { id, width = px 1, height = px 1 } []\n";
 
 fn loaded() -> MachineServer {
     let mut machine = MachineServer::default();

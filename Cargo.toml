@@ -19,6 +19,7 @@ wig-eval = { path = "crates/wig-eval" }
 wig-fmt = { path = "crates/wig-fmt" }
 wig-gtk = { path = "crates/wig-gtk" }
 wig-ir = { path = "crates/wig-ir" }
+wig-layout = { path = "crates/wig-layout" }
 wig-lex = { path = "crates/wig-lex" }
 wig-lsp = { path = "crates/wig-lsp" }
 wig-mono = { path = "crates/wig-mono" }
@@ -34,8 +35,11 @@ gtk = "0.18"
 gtk-layer-shell = "0.8"
 lsp-server = "0.10.0"
 lsp-types = "0.97.0"
+pango = "0.18"
+pangocairo = "0.18"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+taffy = { version = "0.17.0", default-features = false, features = ["std", "taffy_tree", "flexbox"] }
 toml = "1.2.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", default-features = false, features = ["std", "fmt"] }

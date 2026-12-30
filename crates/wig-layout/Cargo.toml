@@ -1,0 +1,10 @@
+[package]
+name = "wig-layout"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+wig-tree.workspace = true
+pango.workspace = true
+pangocairo.workspace = true
+taffy.workspace = true

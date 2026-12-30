@@ -36,7 +36,7 @@ impl Display for Mismatch {
             Self::Property { path, property } => {
                 write!(
                     f,
-                    "{path}: {property} is set in one keyframe but not another"
+                    "{path}: {property} cannot be blended from one keyframe to another"
                 )
             }
         }

@@ -1,11 +1,16 @@
 use crate::error::Error;
 use crate::value::Value;
+use wig_elements::takes_children;
 use wig_lex::Span;
+use wig_tree::Align;
 use wig_tree::Color;
+use wig_tree::Direction;
 use wig_tree::Element;
 use wig_tree::Node;
-use wig_tree::Position;
+use wig_tree::Padding;
+use wig_tree::Size;
 use wig_tree::Style;
+use wig_tree::Text;
 
 pub fn element(
     name: &'static str,
@@ -15,12 +20,17 @@ pub fn element(
 ) -> Result<Node, Error> {
     let mut id = None;
     let mut content = None;
+    let mut words = Text::new("");
     let mut style = Style::default();
 
-    let children = match (name, given) {
-        (_, None) => Vec::new(),
-        ("box", Some(value)) => nodes(value, span)?,
-        (_, Some(_)) => {
+    if name == "row" {
+        style.direction = Direction::Over;
+    }
+
+    let children = match given {
+        None => Vec::new(),
+        Some(value) if takes_children(name) => nodes(value, span)?,
+        Some(_) => {
             return Err(Error::Arity {
                 span,
                 name: name.to_owned(),
@@ -34,12 +44,22 @@ pub fn element(
         match (name, field.as_str()) {
             (_, "id") => id = Some(text(value, span)?),
             (_, "opacity") => style.opacity = number(value, span)?,
-            (_, "at") => style.position = position(value, span)?,
-            ("box", "width") => style.width = Some(number(value, span)?),
-            ("box", "height") => style.height = Some(number(value, span)?),
-            ("box", "radius") => style.border_radius = number(value, span)?,
-            ("box", "background") => style.background = Some(colour(value, span)?),
             ("text", "content") => content = Some(text(value, span)?),
+            ("text", "font") => words.font = text(value, span)?,
+            ("text", "size") => words.size = number(value, span)?,
+            ("text", "color") => words.color = colour(value, span)?,
+            ("box", "direction") => style.direction = direction(value, span)?,
+            ("box" | "row" | "col", "width") => style.width = size(value, span)?,
+            ("box" | "row" | "col", "height") => style.height = size(value, span)?,
+            ("box" | "row" | "col", "grow") => style.grow = number(value, span)?,
+            ("box" | "row" | "col", "gap") => style.gap = number(value, span)?,
+            ("box" | "row" | "col", "padding") => style.padding = padding(value, span)?,
+            ("box" | "row" | "col", "align") => style.align = align(value, span)?,
+            ("box" | "row" | "col", "justify") => style.justify = justify(value, span)?,
+            ("box" | "row" | "col", "radius") => style.border_radius = number(value, span)?,
+            ("box" | "row" | "col", "background") => {
+                style.background = Some(colour(value, span)?);
+            }
             _ => {
                 return Err(Error::UnknownField {
                     span,
@@ -60,7 +80,7 @@ pub fn element(
 
     let element = match name {
         "text" => match content {
-            Some(content) => Element::Text(content),
+            Some(content) => Element::Text(Text { content, ..words }),
             None => {
                 return Err(Error::MissingField {
                     span,
@@ -113,32 +133,76 @@ fn colour(value: Value, span: Span) -> Result<Color, Error> {
     }
 }
 
-fn position(value: Value, span: Span) -> Result<Position, Error> {
+fn size(value: Value, span: Span) -> Result<Size, Error> {
+    match value {
+        Value::Size(size) => Ok(size),
+        found => Err(Error::WrongType {
+            span,
+            wanted: "a size",
+            found: found.name(),
+        }),
+    }
+}
+
+fn direction(value: Value, span: Span) -> Result<Direction, Error> {
+    match value {
+        Value::Direction(direction) => Ok(direction),
+        found => Err(Error::WrongType {
+            span,
+            wanted: "a direction",
+            found: found.name(),
+        }),
+    }
+}
+
+fn align(value: Value, span: Span) -> Result<Align, Error> {
+    match value {
+        Value::Align(align) => Ok(align),
+        found => Err(Error::WrongType {
+            span,
+            wanted: "an alignment",
+            found: found.name(),
+        }),
+    }
+}
+
+fn justify(value: Value, span: Span) -> Result<Align, Error> {
+    match align(value, span)? {
+        Align::Stretch => Err(Error::WrongType {
+            span,
+            wanted: "start, center or finish to justify by",
+            found: "stretch",
+        }),
+        found => Ok(found),
+    }
+}
+
+fn padding(value: Value, span: Span) -> Result<Padding, Error> {
     let Value::Record(fields) = value else {
         return Err(Error::WrongType {
             span,
-            wanted: "a position",
+            wanted: "a padding",
             found: value.name(),
         });
     };
 
-    let mut position = Position::at(0.0, 0.0);
+    let mut padding = Padding::default();
 
     for (field, value) in fields {
         match field.as_str() {
-            "x" => position.x = number(value, span)?,
-            "y" => position.y = number(value, span)?,
+            "x" => padding.x = number(value, span)?,
+            "y" => padding.y = number(value, span)?,
             field => {
                 return Err(Error::UnknownField {
                     span,
-                    element: "a position",
+                    element: "a padding",
                     field: field.to_owned(),
                 });
             }
         }
     }
 
-    Ok(position)
+    Ok(padding)
 }
 
 fn nodes(value: Value, span: Span) -> Result<Vec<Node>, Error> {
@@ -171,13 +235,19 @@ mod tests {
     use wig_elements::ELEMENTS;
     use wig_elements::attributes;
     use wig_lex::Span;
+    use wig_tree::Align;
     use wig_tree::Color;
+    use wig_tree::Direction;
+    use wig_tree::Size;
 
     fn sample(of: &Type) -> Value {
         match of {
             Type::Name(name) if name == "Num" => Value::Number(1.0),
             Type::Name(name) if name == "Str" => Value::Text("x".to_owned()),
             Type::Name(name) if name == "Color" => Value::Colour(Color::rgb(1, 2, 3)),
+            Type::Name(name) if name == "Size" => Value::Size(Size::Px(1.0)),
+            Type::Name(name) if name == "Direction" => Value::Direction(Direction::Over),
+            Type::Name(name) if name == "Align" => Value::Align(Align::Center),
             Type::Record(fields, _) => Value::Record(
                 fields
                     .iter()

@@ -6,7 +6,12 @@ use wig_compile::Source;
 use wig_compile::compile;
 use wig_eval::Error as Eval;
 use wig_parse::Error as Parse;
+use wig_tree::Align;
+use wig_tree::Direction;
 use wig_tree::Element;
+use wig_tree::Padding;
+use wig_tree::Size;
+use wig_tree::Text;
 
 const UI: &str = include_str!("../../../components/src/ui.wig");
 const MAIN: &str = include_str!("../../../components/src/main.wig");
@@ -42,11 +47,11 @@ fn builds_a_tree_from_a_signature_a_component_and_children() {
 
         swatch : Str -> Color -> Node
         let swatch id fill =
-            box { id, background = fill, width = 96, height = 64, at = { x = 4, y = 8 } } []
+            box { id, background = fill, width = px 96, height = px 64, padding = { x = 4, y = 8 } } []
 
         main : Node
         let main =
-            box { id = "root", width = 320, height = 200 } [
+            box { id = "root", width = px 320, height = px 200 } [
                 swatch "swatch" accent,
                 text { id = "t", content = "hi" } ]
         "#,
@@ -55,35 +60,35 @@ fn builds_a_tree_from_a_signature_a_component_and_children() {
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.id, "root");
-    assert_eq!(tree.style.height, Some(200.0));
+    assert_eq!(tree.style.height, Size::Px(200.0));
     assert_eq!(tree.children.len(), 2);
     assert_eq!(tree.children[0].id, "swatch");
-    assert_eq!(tree.children[0].style.width, Some(96.0));
-    assert_eq!(tree.children[0].style.position.x, 4.0);
+    assert_eq!(tree.children[0].style.width, Size::Px(96.0));
+    assert_eq!(tree.children[0].style.padding.x, 4.0);
     assert_eq!(
         tree.children[0].style.background.map(|colour| colour.r),
         Some(200)
     );
-    assert_eq!(tree.children[1].element, Element::Text("hi".into()));
+    assert_eq!(tree.children[1].element, Element::Text(Text::new("hi")));
 }
 
 #[test]
 fn a_field_may_be_punned_and_a_parameter_destructured() {
     let program = parse(
         r#"
-        dot : { id : Str, at : { x : Num, y : Num } } -> Node
-        let dot { id, at } = box { id, at, width = 10, height = 10 } []
+        dot : { id : Str, padding : { x : Num, y : Num } } -> Node
+        let dot { id, padding } = box { id, padding, width = px 10, height = px 10 } []
 
         main : Node
-        let main = dot { id = "dot", at = { x = 3, y = 4 } }
+        let main = dot { id = "dot", padding = { x = 3, y = 4 } }
         "#,
     );
 
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.id, "dot");
-    assert_eq!(tree.style.width, Some(10.0));
-    assert_eq!(tree.style.position.y, 4.0);
+    assert_eq!(tree.style.width, Size::Px(10.0));
+    assert_eq!(tree.style.padding.y, 4.0);
 }
 
 #[test]
@@ -94,7 +99,7 @@ fn a_comment_runs_across_lines() {
              that keeps
              going ]]--
         main : Node
-        let main = box { id = "root", width = 1, height = 1 } [] -- and one that does not
+        let main = box { id = "root", width = px 1, height = px 1 } [] -- and one that does not
         "#,
     );
 
@@ -110,15 +115,15 @@ fn a_field_is_read_from_a_record_and_from_one_inside_it() {
 
         main : Node
         let main =
-            box { id = "root", background = theme.ink.paper, width = theme.size,
-                  height = 1 } []
+            box { id = "root", background = theme.ink.paper, width = px theme.size,
+                  height = px 1 } []
         "#,
     );
 
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.style.background.map(|colour| colour.r), Some(236));
-    assert_eq!(tree.style.width, Some(32.0));
+    assert_eq!(tree.style.width, Size::Px(32.0));
 }
 
 #[test]
@@ -126,7 +131,7 @@ fn a_field_binds_tighter_than_application() {
     let program = parse(
         r#"
         wrap : Str -> Node
-        let wrap id = box { id, width = 1, height = 1 } []
+        let wrap id = box { id, width = px 1, height = px 1 } []
 
         main : Node
         let main = wrap { name = "root" }.name
@@ -141,24 +146,25 @@ fn multiplication_binds_tighter_than_addition_and_parentheses_win() {
     let program = parse(
         r#"
         main : Node
-        let main = box { id = "root", width = 2 + 3 * 4, height = (2 + 3) * 4 } []
+        let main = box { id = "root", width = px (2 + 3 * 4), height = px ((2 + 3) * 4) } []
         "#,
     );
 
     let tree = program.node("main").expect("the tree builds");
 
-    assert_eq!(tree.style.width, Some(14.0));
-    assert_eq!(tree.style.height, Some(20.0));
+    assert_eq!(tree.style.width, Size::Px(14.0));
+    assert_eq!(tree.style.height, Size::Px(20.0));
 }
 
 #[test]
 fn subtraction_is_left_associative() {
-    let program =
-        parse(r#"main : Node let main = box { id = "x", width = 10 - 3 - 2, height = 1 } []"#);
+    let program = parse(
+        r#"main : Node let main = box { id = "x", width = px (10 - 3 - 2), height = px 1 } []"#,
+    );
 
     assert_eq!(
         program.node("main").expect("the tree builds").style.width,
-        Some(5.0)
+        Size::Px(5.0)
     );
 }
 
@@ -170,14 +176,14 @@ fn application_binds_tighter_than_an_operator() {
         let half n = n / 2
 
         main : Node
-        let main = box { id = "root", width = half 20 + 4, height = half 20 -1 } []
+        let main = box { id = "root", width = px (half 20 + 4), height = px (half 20 -1) } []
         "#,
     );
 
     let tree = program.node("main").expect("the tree builds");
 
-    assert_eq!(tree.style.width, Some(14.0));
-    assert_eq!(tree.style.height, Some(9.0));
+    assert_eq!(tree.style.width, Size::Px(14.0));
+    assert_eq!(tree.style.height, Size::Px(9.0));
 }
 
 #[test]
@@ -185,28 +191,29 @@ fn a_minus_negates_where_a_value_is_expected() {
     let program = parse(
         r#"
         main : Node
-        let main = box { id = "root", at = { x = -4, y = 2 - -3 }, width = 1, height = 1 } []
+        let main = box { id = "root", padding = { x = -4, y = 2 - -3 }, width = px 1, height = px 1 } []
         "#,
     );
 
     let tree = program.node("main").expect("the tree builds");
 
-    assert_eq!(tree.style.position.x, -4.0);
-    assert_eq!(tree.style.position.y, 5.0);
+    assert_eq!(tree.style.padding.x, -4.0);
+    assert_eq!(tree.style.padding.y, 5.0);
 }
 
 #[test]
 fn a_division_by_zero_is_refused() {
     let program =
-        parse(r#"main : Node let main = box { id = "x", width = 10 / 0, height = 1 } []"#);
+        parse(r#"main : Node let main = box { id = "x", width = px (10 / 0), height = px 1 } []"#);
 
     assert!(matches!(fail(&program, "main"), Eval::DivideByZero { .. }));
 }
 
 #[test]
 fn arithmetic_on_something_that_is_not_a_number_is_refused() {
-    let found =
-        refuse(r#"main : Node let main = box { id = "x", width = #c84b31 + 1, height = 1 } []"#);
+    let found = refuse(
+        r#"main : Node let main = box { id = "x", width = px (#c84b31 + 1), height = px 1 } []"#,
+    );
 
     assert!(matches!(found, Error::Check(Check::Mismatch { .. })));
 }
@@ -219,7 +226,7 @@ fn a_field_a_record_does_not_have_is_refused() {
         let theme = { paper = #ececf0 }
 
         main : Node
-        let main = box { id = "root", background = theme.accent, width = 1, height = 1 } []
+        let main = box { id = "root", background = theme.accent, width = px 1, height = px 1 } []
         "#,
     );
 
@@ -228,16 +235,17 @@ fn a_field_a_record_does_not_have_is_refused() {
 
 #[test]
 fn a_field_of_something_that_is_not_a_record_is_refused() {
-    let found = refuse(r#"main : Node let main = box { id = "x", width = 10.x, height = 1 } []"#);
+    let found =
+        refuse(r#"main : Node let main = box { id = "x", width = px (10.x), height = px 1 } []"#);
 
     assert!(matches!(found, Error::Check(Check::Mismatch { .. })));
 }
 
 #[test]
-fn a_position_with_a_field_it_does_not_have_is_refused() {
+fn a_padding_with_a_field_it_does_not_have_is_refused() {
     let found = refuse(
         r#"main : Node
-           let main = box { id = "x", at = { x = 1, z = 2 }, width = 1, height = 1 } []"#,
+           let main = box { id = "x", padding = { x = 1, z = 2 }, width = px 1, height = px 1 } []"#,
     );
 
     assert!(matches!(found, Error::Check(Check::ExtraField { .. })));
@@ -252,7 +260,7 @@ fn a_field_left_out_takes_the_default_its_type_declares() {
 
         tile : { id : Str, radius : Num = 16, fill : Color = paper } -> Node
         let tile { id, radius, fill } =
-            box { id, radius, background = fill, width = 1, height = 1 } []
+            box { id, radius, background = fill, width = px 1, height = px 1 } []
 
         main : Node
         let main = tile { id = "tile" }
@@ -270,7 +278,7 @@ fn a_field_that_is_given_beats_the_default() {
     let program = parse(
         r#"
         tile : { id : Str, radius : Num = 16 } -> Node
-        let tile { id, radius } = box { id, radius, width = 1, height = 1 } []
+        let tile { id, radius } = box { id, radius, width = px 1, height = px 1 } []
 
         main : Node
         let main = tile { id = "tile", radius = 4 }
@@ -293,7 +301,7 @@ fn a_default_reaches_a_whole_record_parameter() {
         r#"
         tile : { id : Str, radius : Num = 16 } -> Node
         let tile attrs =
-            box { id = attrs.id, radius = attrs.radius, width = 1, height = 1 } []
+            box { id = attrs.id, radius = attrs.radius, width = px 1, height = px 1 } []
 
         main : Node
         let main = tile { id = "tile" }
@@ -316,7 +324,7 @@ fn a_field_with_no_default_is_still_required() {
         r#"
         tile : { id : Str, radius : Num = 16, fill : Color } -> Node
         let tile { id, radius, fill } =
-            box { id, radius, background = fill, width = 1, height = 1 } []
+            box { id, radius, background = fill, width = px 1, height = px 1 } []
 
         main : Node
         let main = tile { id = "tile" }
@@ -343,7 +351,7 @@ fn a_record_missing_a_destructured_field_is_refused() {
 
 #[test]
 fn a_node_without_an_id_is_refused() {
-    let found = refuse("main : Node let main = box { width = 10, height = 1 } []");
+    let found = refuse("main : Node let main = box { width = px 10, height = px 1 } []");
 
     assert!(matches!(found, Error::Check(Check::MissingArgument { .. })));
 }
@@ -357,7 +365,7 @@ fn children_given_to_text_are_refused() {
 
 #[test]
 fn a_definition_without_a_signature_has_its_type_inferred() {
-    let program = parse(r#"let main = box { id = "root", width = 1, height = 1 } []"#);
+    let program = parse(r#"let main = box { id = "root", width = px 1, height = px 1 } []"#);
 
     assert_eq!(program.node("main").expect("the tree builds").id, "root");
 }
@@ -378,7 +386,7 @@ fn a_signature_is_kept_for_the_definition_it_belongs_to() {
         let half n = n / 2
 
         main : Node
-        let main = box { id = "root", width = half 20, height = 1 } []
+        let main = box { id = "root", width = px (half 20), height = px 1 } []
         "#,
     );
 
@@ -416,17 +424,17 @@ fn a_function_still_waiting_for_an_argument_is_not_a_number() {
         let plus a b = a + b
 
         main : Node
-        let main = box { id = "root", width = plus 1, height = 1 } []
+        let main = box { id = "root", width = px (plus 1), height = px 1 } []
         "#,
     );
 
-    assert_eq!(found.to_string(), "6:47: wanted Num, found Num -> Num");
+    assert_eq!(found.to_string(), "6:51: wanted Num, found Num -> Num");
 }
 
 #[test]
 fn applying_something_that_is_not_a_function_is_refused() {
     assert!(matches!(
-        refuse(r#"main : Node let main = box { id = "x", width = 1 2, height = 1 } []"#),
+        refuse(r#"main : Node let main = box { id = "x", width = px (1 2), height = px 1 } []"#),
         Error::Check(Check::Mismatch { .. })
     ));
 }
@@ -442,7 +450,7 @@ fn more_parameters_than_the_signature_allows_is_refused() {
 #[test]
 fn an_empty_list_where_a_number_belongs_is_refused() {
     assert!(matches!(
-        refuse(r#"main : Node let main = box { id = "x", width = [], height = 1 } []"#),
+        refuse(r#"main : Node let main = box { id = "x", width = px [], height = px 1 } []"#),
         Error::Check(Check::Mismatch { .. })
     ));
 }
@@ -450,7 +458,7 @@ fn an_empty_list_where_a_number_belongs_is_refused() {
 #[test]
 fn an_attribute_of_the_wrong_type_is_refused() {
     assert!(matches!(
-        refuse("main : Node let main = box { id = 4, width = 1, height = 1 } []"),
+        refuse("main : Node let main = box { id = 4, width = px 1, height = px 1 } []"),
         Error::Check(Check::Mismatch { .. })
     ));
 }
@@ -461,7 +469,7 @@ fn a_default_that_does_not_match_its_field_is_refused() {
         refuse(
             r#"
             tile : { id : Str, radius : Num = "big" } -> Node
-            let tile { id, radius } = box { id, radius, width = 1, height = 1 } []
+            let tile { id, radius } = box { id, radius, width = px 1, height = px 1 } []
 
             main : Node
             let main = tile { id = "tile" }
@@ -473,7 +481,7 @@ fn a_default_that_does_not_match_its_field_is_refused() {
 
 #[test]
 fn a_box_without_children_is_not_a_node() {
-    let found = refuse(r#"main : Node let main = box { id = "x", width = 1, height = 1 }"#);
+    let found = refuse(r#"main : Node let main = box { id = "x", width = px 1, height = px 1 }"#);
 
     assert_eq!(found.to_string(), "1:24: wanted Node, found [Node] -> Node");
 }
@@ -481,14 +489,15 @@ fn a_box_without_children_is_not_a_node() {
 #[test]
 fn an_attribute_the_element_does_not_take_is_refused() {
     assert!(matches!(
-        refuse(r#"main : Node let main = text { id = "t", content = "hi", width = 1 }"#),
+        refuse(r#"main : Node let main = text { id = "t", content = "hi", width = px 1 }"#),
         Error::Check(Check::ExtraField { .. })
     ));
 }
 
 #[test]
 fn a_box_left_without_a_background_gets_one_that_cannot_be_seen() {
-    let program = parse(r#"main : Node let main = box { id = "x", width = 1, height = 1 } []"#);
+    let program =
+        parse(r#"main : Node let main = box { id = "x", width = px 1, height = px 1 } []"#);
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.style.background.map(|colour| colour.a), Some(0.0));
@@ -508,8 +517,8 @@ fn the_component_library_builds_the_demo_screen() {
     let tree = program.node("main").expect("the tree builds");
 
     assert_eq!(tree.id, "card");
-    assert_eq!(tree.children.len(), 6);
-    assert_eq!(tree.children[1].element, Element::Text("wig".into()));
+    assert_eq!(tree.children.len(), 5);
+    assert_eq!(tree.children[0].children[0].id, "title");
 }
 
 #[test]
@@ -519,4 +528,87 @@ fn the_card_example_builds() {
 
     assert_eq!(tree.id, "card");
     assert_eq!(tree.children.len(), 2);
+}
+
+#[test]
+fn what_a_box_leaves_out_follows_its_defaults() {
+    let program = parse(r#"let main = box { id = "x" } []"#);
+    let style = program.node("main").expect("the tree builds").style;
+
+    assert_eq!(style.width, Size::Auto);
+    assert_eq!(style.direction, Direction::Down);
+    assert_eq!(style.align, Align::Stretch);
+    assert_eq!(style.justify, Align::Start);
+    assert_eq!(style.padding, Padding::default());
+}
+
+#[test]
+fn a_row_and_a_col_are_boxes_with_their_direction_set() {
+    let program = parse(
+        r#"
+        let main = row { id = "r", gap = 4 } [
+            col { id = "c" } [],
+            box { id = "b", direction = over } []
+        ]
+        "#,
+    );
+    let tree = program.node("main").expect("the tree builds");
+
+    assert_eq!(tree.element, Element::Box);
+    assert_eq!(tree.style.direction, Direction::Over);
+    assert_eq!(tree.children[0].style.direction, Direction::Down);
+    assert_eq!(tree.children[1].style.direction, Direction::Over);
+}
+
+#[test]
+fn a_row_does_not_take_a_direction() {
+    let found = refuse(r#"let main = row { id = "r", direction = down } []"#);
+
+    assert!(matches!(found, Error::Check(Check::ExtraField { .. })));
+}
+
+#[test]
+fn one_side_of_a_padding_may_be_left_out() {
+    let program = parse(
+        r#"
+        tile : { id : Str, inset : { x : Num = 3, y : Num = 5 } } -> Node
+        let tile { id, inset } = box { id, padding = inset } []
+
+        let main = box { id = "r", padding = { x = 8 } } [tile { id = "t", inset = { x = 1 } }]
+        "#,
+    );
+    let tree = program.node("main").expect("the tree builds");
+
+    assert_eq!(tree.style.padding, Padding { x: 8.0, y: 0.0 });
+    assert_eq!(tree.children[0].style.padding, Padding { x: 1.0, y: 5.0 });
+}
+
+#[test]
+fn a_bare_number_is_not_a_size() {
+    let found = refuse(r#"let main = box { id = "x", width = 320 } []"#);
+
+    assert_eq!(found.to_string(), "1:36: wanted Size, found Num");
+}
+
+#[test]
+fn a_size_may_be_a_default_and_be_passed_on() {
+    let program = parse(
+        r#"
+        tile : { id : Str, width : Size = px 9 } -> Node
+        let tile { id, width } = box { id, width } []
+
+        let main = box { id = "r" } [tile { id = "a" }, tile { id = "b", width = auto }]
+        "#,
+    );
+    let tree = program.node("main").expect("the tree builds");
+
+    assert_eq!(tree.children[0].style.width, Size::Px(9.0));
+    assert_eq!(tree.children[1].style.width, Size::Auto);
+}
+
+#[test]
+fn children_are_not_justified_by_stretching() {
+    let program = parse(r#"let main = box { id = "x", justify = stretch } []"#);
+
+    assert!(matches!(fail(&program, "main"), Eval::WrongType { .. }));
 }

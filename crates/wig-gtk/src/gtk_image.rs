@@ -9,9 +9,9 @@ use gtk::prelude::WidgetExt;
 
 use crate::gtk_backend::build_tree;
 use crate::gtk_backend::prefix;
-use wig_tree::Node;
+use wig_tree::Placed;
 
-pub fn to_pixbuf(root: &Node) -> Result<Pixbuf, Error> {
+pub fn to_pixbuf(root: &Placed) -> Result<Pixbuf, Error> {
     let (widget, css) = build_tree(root, &prefix());
 
     let provider = gtk::CssProvider::new();
@@ -43,6 +43,6 @@ pub fn to_pixbuf(root: &Node) -> Result<Pixbuf, Error> {
         .ok_or_else(|| Error::new(gtk::gdk_pixbuf::PixbufError::Failed, "nothing was drawn"))
 }
 
-pub fn to_png(root: &Node, path: &Path) -> Result<(), Error> {
+pub fn to_png(root: &Placed, path: &Path) -> Result<(), Error> {
     to_pixbuf(root)?.savev(path, "png", &[])
 }

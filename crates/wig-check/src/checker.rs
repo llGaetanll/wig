@@ -32,7 +32,16 @@ use crate::ty::Ty;
 use crate::typed::Typed;
 use crate::wanted::Wanted;
 
-const BASES: [&str; 5] = ["Num", "Bool", "Str", "Color", "Node"];
+const BASES: [&str; 8] = [
+    "Num",
+    "Bool",
+    "Str",
+    "Color",
+    "Node",
+    "Size",
+    "Direction",
+    "Align",
+];
 
 pub const ENTRY: &str = "main";
 

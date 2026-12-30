@@ -60,3 +60,19 @@ impl Num for Num where
 
     let neg a = intrinsic::negate a
 end
+
+pub let auto = intrinsic::auto
+
+pub let px n = intrinsic::px n
+
+pub let down = intrinsic::down
+
+pub let over = intrinsic::over
+
+pub let start = intrinsic::start
+
+pub let center = intrinsic::center
+
+pub let finish = intrinsic::finish
+
+pub let stretch = intrinsic::stretch

@@ -1,33 +1,27 @@
 use std::fmt::Write;
 
 use wig_tree::Color;
-use wig_tree::Element;
-use wig_tree::FONT_ASCENT;
-use wig_tree::FONT_FAMILY;
-use wig_tree::FONT_SIZE;
-use wig_tree::Node;
-use wig_tree::TEXT_COLOR;
+use wig_tree::Content;
+use wig_tree::Placed;
 
-pub fn to_svg(root: &Node) -> String {
-    let width = root.style.width.unwrap_or_default();
-    let height = root.style.height.unwrap_or_default();
+pub fn to_svg(root: &Placed) -> String {
+    let (width, height) = (root.width, root.height);
 
     let mut out = String::new();
     let _ = writeln!(
         out,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#
     );
-    push_node(root, &mut out, 1);
+    push(root, &mut out, 1);
     out.push_str("</svg>\n");
 
     out
 }
 
-fn push_node(node: &Node, out: &mut String, depth: usize) {
+fn push(node: &Placed, out: &mut String, depth: usize) {
     let pad = "  ".repeat(depth);
-    let position = node.style.position;
-    let opacity = if node.style.opacity < 1.0 {
-        format!(r#" opacity="{}""#, node.style.opacity)
+    let opacity = if node.opacity < 1.0 {
+        format!(r#" opacity="{}""#, node.opacity)
     } else {
         String::new()
     };
@@ -35,38 +29,41 @@ fn push_node(node: &Node, out: &mut String, depth: usize) {
         out,
         r#"{pad}<g id="{}" transform="translate({}, {})"{opacity}>"#,
         escape(&node.id),
-        position.x,
-        position.y
+        node.x,
+        node.y
     );
 
-    if let (Some(background), Some(width), Some(height)) = (
-        visible(node.style.background),
-        node.style.width,
-        node.style.height,
-    ) {
+    if let Some(background) = visible(node.background) {
         let _ = writeln!(
             out,
-            r#"{pad}  <rect width="{width}" height="{height}" rx="{}" fill="rgb({}, {}, {})" fill-opacity="{}"/>"#,
-            node.style.border_radius, background.r, background.g, background.b, background.a
+            r#"{pad}  <rect width="{}" height="{}" rx="{}" fill="{}" fill-opacity="{}"/>"#,
+            node.width,
+            node.height,
+            node.border_radius,
+            rgb(background),
+            background.a
         );
     }
 
-    match &node.element {
-        Element::Box => {
-            for child in &node.children {
-                push_node(child, out, depth + 1);
+    match &node.content {
+        Content::Children(children) => {
+            for child in children {
+                push(child, out, depth + 1);
             }
         }
-        Element::Text(text) => {
-            let _ = writeln!(
-                out,
-                r#"{pad}  <text x="0" y="{}" font-family="{FONT_FAMILY}" font-size="{FONT_SIZE}" fill="rgb({}, {}, {})">{}</text>"#,
-                FONT_SIZE * FONT_ASCENT,
-                TEXT_COLOR.r,
-                TEXT_COLOR.g,
-                TEXT_COLOR.b,
-                escape(text)
-            );
+        Content::Text(paragraph) => {
+            for line in &paragraph.lines {
+                let _ = writeln!(
+                    out,
+                    r#"{pad}  <text x="0" y="{}" font-family="'{}'" font-size="{}" fill="{}" fill-opacity="{}" xml:space="preserve">{}</text>"#,
+                    line.baseline,
+                    escape(&paragraph.font),
+                    paragraph.size,
+                    rgb(paragraph.color),
+                    paragraph.color.a,
+                    escape(&line.text)
+                );
+            }
         }
     }
 
@@ -77,44 +74,65 @@ fn visible(background: Option<Color>) -> Option<Color> {
     background.filter(|colour| colour.a > 0.0)
 }
 
+fn rgb(colour: Color) -> String {
+    format!("rgb({}, {}, {})", colour.r, colour.g, colour.b)
+}
+
 fn escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 #[cfg(test)]
 mod tests {
     use crate::svg::to_svg;
     use wig_tree::Color;
-    use wig_tree::Element;
-    use wig_tree::Node;
-    use wig_tree::Position;
-    use wig_tree::Style;
+    use wig_tree::Content;
+    use wig_tree::Line;
+    use wig_tree::Paragraph;
+    use wig_tree::Placed;
+
+    fn placed(id: &str, background: Color, content: Content) -> Placed {
+        Placed {
+            id: id.into(),
+            x: 0,
+            y: 0,
+            width: 40,
+            height: 20,
+            border_radius: 4.0,
+            background: Some(background),
+            opacity: 1.0,
+            content,
+        }
+    }
 
     #[test]
     fn renders_a_box_with_a_text_child() {
-        let tree = Node {
-            id: "root".into(),
-            element: Element::Box,
-            style: Style {
-                width: Some(40.0),
-                height: Some(20.0),
-                border_radius: 4.0,
-                background: Some(Color::rgb(255, 0, 0)),
-                position: Position::default(),
-                ..Style::default()
-            },
-            children: vec![Node {
-                id: "greeting".into(),
-                element: Element::Text("hi".into()),
-                style: Style {
-                    position: Position::at(2.0, 3.0),
-                    ..Style::default()
-                },
-                children: Vec::new(),
-            }],
+        let greeting = Placed {
+            x: 2,
+            y: 3,
+            background: None,
+            ..placed(
+                "greeting",
+                Color::rgb(0, 0, 0),
+                Content::Text(Paragraph {
+                    font: "Liberation Sans".into(),
+                    size: 14.0,
+                    color: Color::rgb(0, 0, 0),
+                    lines: vec![Line {
+                        text: "hi".into(),
+                        baseline: 13,
+                    }],
+                }),
+            )
         };
+        let tree = placed(
+            "root",
+            Color::rgb(255, 0, 0),
+            Content::Children(vec![greeting]),
+        );
 
         assert_eq!(
             to_svg(&tree),
@@ -123,7 +141,7 @@ mod tests {
                 "  <g id=\"root\" transform=\"translate(0, 0)\">\n",
                 "    <rect width=\"40\" height=\"20\" rx=\"4\" fill=\"rgb(255, 0, 0)\" fill-opacity=\"1\"/>\n",
                 "    <g id=\"greeting\" transform=\"translate(2, 3)\">\n",
-                "      <text x=\"0\" y=\"12.67\" font-family=\"'Liberation Sans', 'DejaVu Sans', sans-serif\" font-size=\"14\" fill=\"rgb(0, 0, 0)\">hi</text>\n",
+                "      <text x=\"0\" y=\"13\" font-family=\"'Liberation Sans'\" font-size=\"14\" fill=\"rgb(0, 0, 0)\" fill-opacity=\"1\" xml:space=\"preserve\">hi</text>\n",
                 "    </g>\n",
                 "  </g>\n",
                 "</svg>\n",
@@ -133,17 +151,11 @@ mod tests {
 
     #[test]
     fn a_fill_that_cannot_be_seen_is_not_drawn() {
-        let tree = Node {
-            id: "root".into(),
-            element: Element::Box,
-            style: Style {
-                width: Some(10.0),
-                height: Some(10.0),
-                background: Some(Color::rgba(0, 0, 0, 0.0)),
-                ..Style::default()
-            },
-            children: Vec::new(),
-        };
+        let tree = placed(
+            "root",
+            Color::rgba(0, 0, 0, 0.0),
+            Content::Children(Vec::new()),
+        );
 
         assert!(!to_svg(&tree).contains("<rect"));
     }

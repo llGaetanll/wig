@@ -11,29 +11,20 @@ let paper = #ececf0
 
 swatch : Str -> Color -> Node
 let swatch id fill =
-    box {
-        id,
-        background = fill,
-        width = 96,
-        height = 64,
-        radius = 12,
-        at = { x = 24, y = 24 }
-    } []
+    box { id, width = px 96, height = px 64, radius = 8, background = fill } []
 
 card : Node
 let card =
     box {
         id = "card",
-        width = 320,
-        height = 200,
+        width = px 320,
+        height = px 200,
+        padding = { x = 24, y = 24 },
+        align = start,
+        gap = 72,
         radius = 16,
         background = paper
     } [
         swatch "swatch" accent,
-        text {
-            id = "label",
-            content = "wig",
-            at = { x = 24, y = 160 },
-            opacity = 0.5
-        }
+        text { id = "label", content = "wig", opacity = 0.5 }
     ]

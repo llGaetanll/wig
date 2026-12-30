@@ -4,6 +4,7 @@ use wig_compile::Source;
 use wig_compile::compile;
 use wig_parse::Error as Parse;
 use wig_resolve::Error as Resolve;
+use wig_tree::Size;
 
 const THEME: &str = r#"
     accent : Color
@@ -15,7 +16,7 @@ const THEME: &str = r#"
 
 const UI: &str = r#"
     swatch : { id : Str, fill : Color = theme::accent } -> Node
-    pub let swatch { id, fill } = box { id, width = side, height = side, background = fill } []
+    pub let swatch { id, fill } = box { id, width = px side, height = px side, background = fill } []
 
     side : Num
     let side = 10
@@ -48,7 +49,7 @@ fn a_definition_is_reached_by_the_path_of_its_module() {
     .expect("it compiles");
     let tree = program.node("main").expect("the tree builds");
 
-    assert_eq!(tree.style.width, Some(10.0));
+    assert_eq!(tree.style.width, Size::Px(10.0));
     assert_eq!(tree.style.background.map(|colour| colour.r), Some(0xc8));
 }
 
@@ -58,7 +59,7 @@ fn a_module_in_a_directory_is_named_by_both() {
         "main : Node let main = widgets::dot::dot",
         &[(
             "widgets::dot",
-            r#"dot : Node pub let dot = box { id = "d", width = 1, height = 1 } []"#,
+            r#"dot : Node pub let dot = box { id = "d", width = px 1, height = px 1 } []"#,
         )],
     )
     .expect("it compiles");
@@ -128,7 +129,7 @@ fn modules_that_use_each_other_are_refused() {
 #[test]
 fn definitions_in_one_module_may_use_each_other() {
     let program = modules(
-        r#"let main = box { id = "a", width = a::one, height = 1 } []"#,
+        r#"let main = box { id = "a", width = px a::one, height = px 1 } []"#,
         &[("a", "one : Num pub let one = two two : Num let two = 2")],
     );
 
@@ -145,7 +146,7 @@ fn the_same_name_in_two_modules_is_two_definitions() {
 
     assert_eq!(
         program.node("main").expect("the tree builds").style.width,
-        Some(10.0)
+        Size::Px(10.0)
     );
 }
 
@@ -157,7 +158,7 @@ fn a_parameter_hides_a_definition_of_the_same_name() {
         let side = 4
 
         square : Num -> Node
-        let square side = box { id = "a", width = side, height = side } []
+        let square side = box { id = "a", width = px side, height = px side } []
 
         main : Node
         let main = square 7
@@ -168,7 +169,7 @@ fn a_parameter_hides_a_definition_of_the_same_name() {
 
     assert_eq!(
         program.node("main").expect("the tree builds").style.width,
-        Some(7.0)
+        Size::Px(7.0)
     );
 }
 
@@ -210,7 +211,7 @@ fn a_signature_ends_the_body_before_it() {
         let main = wide 4
 
         wide : Num -> Node
-        let wide w = box { id = "w", width = w, height = 1 } []
+        let wide w = box { id = "w", width = px w, height = px 1 } []
         "#,
         &[],
     )
@@ -218,7 +219,7 @@ fn a_signature_ends_the_body_before_it() {
 
     assert_eq!(
         program.node("main").expect("the tree builds").style.width,
-        Some(4.0)
+        Size::Px(4.0)
     );
 }
 

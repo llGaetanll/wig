@@ -27,39 +27,31 @@ the half a definition cannot do without. Signatures are optional, and an
 equation with none above it still has to say where it starts.
 
 ```wig
-panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
-let panel { id, width, height } cs =
-    box { id, width, height, radius = 16, background = theme.paper } cs
-
-margin : Num
-let margin = 24
+panel : { id : Str, width : Size } -> [Node] -> Node
+let panel { id, width } cs =
+    box { id, width, padding = { x = 24, y = 24 }, background = theme.paper } cs
 
 main : Node
 let main =
-    panel { id = "card", width = 320, height = 200 } [
-        swatch {
-            id = "swatch",
-            fill = theme.accent,
-            at = { x = margin, y = 24 }
-        },
-        label { id = "title", content = "wig", at = { x = margin, y = 104 } }
+    panel { id = "card", width = px 320 } [
+        swatch { id = "swatch", fill = theme.accent },
+        label { id = "title", content = "wig" }
     ]
 ```
 
 Attributes are a record, not positional arguments, because an element has many
 properties and most calls set a few. A field may be punned: `box { id, width }`
 is `box { id = id, width = width }`. A parameter may be a record pattern:
-`{ id, fill, at }` binds those three fields of the record it is given. The two
+`{ id, fill }` binds those two fields of the record it is given. The two
 together are why a component reads like an element.
 
 A field is read back out with `.`: `theme.paper`, and `theme.ink.paper` for a
 record inside a record. It binds tighter than application, so `panel theme.ink`
 passes one argument rather than two. A palette is therefore one record a
 component can take whole, instead of loose definitions it has to name one by
-one. There are no tuples: a position is `{ x = 24, y = 24 }`, so one accessor
+one. There are no tuples: a padding is `{ x = 24, y = 24 }`, so one accessor
 reaches everything a program can hold. A tuple would have needed a second kind
-of accessor to serve one field, while `at.x` is what arithmetic derives a
-position from.
+of accessor to serve one field, while `padding.x` needs nothing new.
 
 Arithmetic is `+ - * /` on numbers. Multiplication binds tighter than
 addition, a level runs left to right, and parentheses override both.
@@ -133,7 +125,7 @@ last argument later:
 let plus a b = a + b
 let twice f x = f (f x)
 
-let main = box { id = "a", width = twice (plus 3) 1, height = 1 } []
+let main = box { id = "a", width = px (twice (plus 3) 1) } []
 ```
 
 That is partial application, and it is how wig has functions that remember
@@ -163,7 +155,7 @@ has the most general type its body allows:
 ```wig
 let same x = x
 let wide r = r.width
-let swatch { id, fill } = box { id, width = 96, height = 64, background = fill } []
+let swatch { id, fill } = box { id, width = px 96, height = px 64, background = fill } []
 ```
 
 `same` is `a -> a`, and can be used at a number in one place and a string in
@@ -188,7 +180,7 @@ A record written as a value is always exact.
 A field may have a default, written in the type where the field is declared:
 
 ```wig
-panel : { id : Str, width : Num, radius : Num = 16 } -> [Node] -> Node
+panel : { id : Str, width : Size, radius : Num = 16 } -> [Node] -> Node
 ```
 
 A call that leaves `radius` out gets 16, and one that gives it wins. The
@@ -197,7 +189,8 @@ It lives in the type, and a type is written in a signature, so a definition
 whose record has defaults is the one kind that needs a signature: no body can
 say what a missing field should be. A default is applied where a record
 written at a call is checked against a type that declares it, which is also
-true through a definition with no signature that passes its record on.
+true through a definition with no signature that passes its record on. A record
+inside a record is filled in the same way, so `padding = { x = 8 }` has a `y`.
 
 Defaults are the reason wig needs no optional fields. The three things that
 get confused with each other are a field that may be absent, a value that may
@@ -205,12 +198,20 @@ be empty, and a field that has a default when it is left out. Elements want
 the third. A `Str` that might be nothing wants the second, which an `Option`
 would do if anything needed one yet. The first, nothing needs.
 
-`box` and `text` have ordinary signatures, with defaults, and the checker
+`box`, `row`, `col` and `text` have ordinary signatures, with defaults, and the checker
 judges a call to one exactly as it judges a call to anything else. The
 signatures are declared in Rust, in `crates/wig-elements`, because what an
 element does with its record is building a `Node`, which nothing written in
 wig can do. Only the evaluator treats them differently, and only at the end:
-the record it is handed becomes a node rather than a body to run.
+the record it is handed becomes a node rather than a body to run. What each one
+takes is in `docs/ELEMENTS.md`.
+
+A size is a `Size`: `px 320`, or `auto` for as large as what it holds. It is a
+type of its own because a `Num` has no way to say `auto`, and a field has no way
+to be absent. `Direction` is `down` or `over`, and `Align` is `start`, `center`,
+`finish` or `stretch`. All of these names are ordinary definitions in the
+prelude, so nothing may define them again, though a parameter or a field may be
+called by one.
 
 Every definition is checked before a program runs. What that catches: a
 body that is not what its signature promises, a field given that the type it
@@ -238,7 +239,7 @@ definition in another module is reached through its path:
 
 ```wig
 main : Node
-let main = ui::panel { id = "card", width = 320, height = 200 } []
+let main = ui::panel { id = "card", width = px 320 } []
 ```
 
 There is no import statement. A path is the whole of how one module uses
@@ -256,8 +257,8 @@ types it will one day name.
 A definition is private to its module unless its equation says `pub`:
 
 ```wig
-panel : { id : Str, width : Num, height : Num } -> [Node] -> Node
-pub let panel { id, width, height } cs = box { id, width, height } cs
+panel : { id : Str, width : Size } -> [Node] -> Node
+pub let panel { id, width } cs = box { id, width } cs
 ```
 
 `pub` goes before the `let` of the equation and only there: saying it on both
@@ -279,7 +280,7 @@ types are inferred before any module that uses it, which a circle would make
 impossible. Definitions within one module may still use each other in any
 order.
 
-`box` and `text` are visible from every module without a path, and nothing
+The elements are visible from every module without a path, and nothing
 may define them again. Nor may anything define a name the prelude does, since
 the prelude is seen from every module too.
 
@@ -339,7 +340,8 @@ A class and its methods are names in their module like any other, private
 unless the class says `pub`, and are reached through a path:
 `impl anim::Mix for Str`, `anim::mix a b 0.5`. The prelude is a module seen
 from every module without a path. It holds `Eq`, `Ord` and `Num` and their
-impls, and the operators are their methods.
+impls, and the operators are their methods. It also holds the sizes, directions
+and alignments, none of which has an impl.
 
 Nothing is decided while the program runs. The compiler makes a copy of each
 function for each type it is used at, starting from the definitions that are
@@ -365,8 +367,7 @@ copy for every size of list.
 `components/` is the library, written in wig. It is thin, and each thing it
 cannot do is a language feature:
 
-- **Type aliases.** `{ x : Num, y : Num }` is written out at every
-  signature that takes a position.
-- **Layout.** Every child is placed by hand, so components take an `at` that a
-  layout would own instead. Arithmetic made the margins derive from one
-  another, which is as far as placing things by hand can go.
+- **Type aliases.** A record type is written out at every signature that
+  takes one.
+- **Passing the rest on.** A component that wraps `box` names each attribute
+  it lets through, since a record cannot be spread into another.

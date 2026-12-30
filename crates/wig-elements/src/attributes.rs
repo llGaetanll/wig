@@ -4,9 +4,13 @@ use wig_ast::Kind;
 use wig_ast::Type;
 use wig_ast::TypeField;
 use wig_lex::Span;
+use wig_prelude::INTRINSIC;
 use wig_tree::Color;
+use wig_tree::FONT_FAMILY;
+use wig_tree::FONT_SIZE;
+use wig_tree::TEXT_COLOR;
 
-pub const ELEMENTS: [&str; 2] = ["box", "text"];
+pub const ELEMENTS: [&str; 4] = ["box", "row", "col", "text"];
 
 pub fn signature(element: &str) -> Option<Type> {
     let fields = attributes(element)?
@@ -35,76 +39,86 @@ pub fn signature(element: &str) -> Option<Type> {
 }
 
 pub fn attributes(element: &str) -> Option<Vec<Attribute>> {
-    let shared = vec![
+    let mut out = vec![
         required("id", named("Str")),
         defaulted("opacity", named("Num"), number(1.0)),
-        defaulted("at", position(), origin()),
     ];
 
     match element {
         "box" => {
-            let mut out = shared;
-            out.push(required("width", named("Num")));
-            out.push(required("height", named("Num")));
-            out.push(defaulted("radius", named("Num"), number(0.0)));
-            out.push(defaulted(
-                "background",
-                named("Color"),
-                colour(Color::rgba(0, 0, 0, 0.0)),
-            ));
-
-            Some(out)
+            out.push(defaulted("direction", named("Direction"), builtin("down")));
+            out.extend(container());
         }
+        "row" | "col" => out.extend(container()),
         "text" => {
-            let mut out = shared;
             out.push(required("content", named("Str")));
-
-            Some(out)
+            out.push(defaulted("font", named("Str"), text(FONT_FAMILY)));
+            out.push(defaulted("size", named("Num"), number(FONT_SIZE)));
+            out.push(defaulted("color", named("Color"), colour(TEXT_COLOR)));
         }
-        _ => None,
+        _ => return None,
     }
+
+    Some(out)
 }
 
 pub fn takes_children(element: &str) -> bool {
-    element == "box"
+    matches!(element, "box" | "row" | "col")
+}
+
+fn container() -> Vec<Attribute> {
+    vec![
+        defaulted("width", named("Size"), builtin("auto")),
+        defaulted("height", named("Size"), builtin("auto")),
+        defaulted("grow", named("Num"), number(0.0)),
+        defaulted("gap", named("Num"), number(0.0)),
+        defaulted("padding", sides(), spelled(Kind::Record(Vec::new()))),
+        defaulted("align", named("Align"), builtin("stretch")),
+        defaulted("justify", named("Align"), builtin("start")),
+        defaulted("radius", named("Num"), number(0.0)),
+        defaulted(
+            "background",
+            named("Color"),
+            colour(Color::rgba(0, 0, 0, 0.0)),
+        ),
+    ]
 }
 
 pub fn named(name: &str) -> Type {
     Type::Name(name.to_owned())
 }
 
-fn position() -> Type {
-    Type::Record(vec![coordinate("x"), coordinate("y")], None)
+fn sides() -> Type {
+    Type::Record(vec![side("x"), side("y")], None)
 }
 
-fn coordinate(name: &str) -> TypeField {
+fn side(name: &str) -> TypeField {
     TypeField {
         name: name.to_owned(),
         of: named("Num"),
-        default: None,
+        default: Some(number(0.0)),
     }
 }
 
-fn origin() -> Expr {
-    Expr {
-        kind: Kind::Record(vec![
-            ("x".to_owned(), number(0.0)),
-            ("y".to_owned(), number(0.0)),
-        ]),
-        span: Span::default(),
-    }
+fn builtin(name: &str) -> Expr {
+    spelled(Kind::Name(format!("{INTRINSIC}::{name}")))
 }
 
 fn number(value: f64) -> Expr {
-    Expr {
-        kind: Kind::Number(value),
-        span: Span::default(),
-    }
+    spelled(Kind::Number(value))
+}
+
+fn text(value: &str) -> Expr {
+    spelled(Kind::Text(value.to_owned()))
 }
 
 fn colour(value: Color) -> Expr {
+    spelled(Kind::Colour(value))
+}
+
+fn spelled(kind: Kind) -> Expr {
     Expr {
-        kind: Kind::Colour(value),
+        kind,
         span: Span::default(),
     }
 }

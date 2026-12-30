@@ -12,8 +12,11 @@ use tracing::info;
 use wig_backend::Backend;
 use wig_compile::Source;
 use wig_gtk::GtkBackend;
+use wig_layout::layout;
 use wig_resolve::ROOT;
 use wig_svg::SvgBackend;
+use wig_tree::Node;
+use wig_tree::Placed;
 
 use crate::args::Args;
 use crate::command::Command;
@@ -39,19 +42,32 @@ fn main() {
         Command::Lsp => std::process::exit(wig_lsp::RuntimeServer::run()),
         Command::Fmt { check } => format::format(check),
         Command::Render { path, entry, svg } => render(&path, &entry, svg.as_deref()),
-        Command::Svg { path } => SvgBackend::new(path).render(&opening().sample(0.0)),
-        Command::Compare { dir } => compare(&dir),
+        Command::Svg { path } => {
+            if let Some(tree) = placed(&opening().sample(0.0)) {
+                SvgBackend::new(path).render(&tree);
+            }
+        }
+        Command::Compare { dir, path, entry } => compare(&dir, path.as_deref(), &entry),
         Command::Animate { dir } => animate(&dir),
     }
 }
 
-fn compare(dir: &Path) {
+fn compare(dir: &Path, path: Option<&Path>, entry: &str) {
     if let Err(err) = gtk::init() {
         error!(%err, "gtk failed to initialise");
         return;
     }
 
-    match wig_compare::compare(&opening().sample(0.5), dir) {
+    let tree = match path {
+        Some(path) => drawn(path, entry),
+        None => placed(&opening().sample(0.5)),
+    };
+
+    let Some(tree) = tree else {
+        return;
+    };
+
+    match wig_compare::compare(&tree, dir) {
         Ok(report) => info!(
             differing = report.differing,
             total = report.total(),
@@ -71,35 +87,19 @@ fn animate(dir: &Path) {
 
     for frame in 0..FRAMES {
         let p = frame as f64 / (FRAMES - 1) as f64;
-        SvgBackend::new(dir.join(format!("{frame:02}.svg"))).render(&animation.sample(p));
+        let Some(tree) = placed(&animation.sample(p)) else {
+            return;
+        };
+
+        SvgBackend::new(dir.join(format!("{frame:02}.svg"))).render(&tree);
     }
 
     info!(frames = FRAMES, dir = %dir.display(), "animated");
 }
 
 fn render(path: &Path, entry: &str, svg: Option<&Path>) {
-    let sources = match sources(path) {
-        Ok(sources) => sources,
-        Err(err) => {
-            error!(%err, "no wig source read");
-            return;
-        }
-    };
-
-    let program = match wig_compile::compile(&sources) {
-        Ok(program) => program,
-        Err(err) => {
-            error!(%err, "the source is not valid wig");
-            return;
-        }
-    };
-
-    let tree = match program.node(entry) {
-        Ok(tree) => tree,
-        Err(err) => {
-            error!(%err, entry, known = ?program.names(), "no tree built");
-            return;
-        }
+    let Some(tree) = drawn(path, entry) else {
+        return;
     };
 
     match svg {
@@ -111,6 +111,42 @@ fn render(path: &Path, entry: &str, svg: Option<&Path>) {
             }
             Err(err) => error!(%err, "gtk backend failed to start"),
         },
+    }
+}
+
+fn drawn(path: &Path, entry: &str) -> Option<Placed> {
+    let sources = match sources(path) {
+        Ok(sources) => sources,
+        Err(err) => {
+            error!(%err, "no wig source read");
+            return None;
+        }
+    };
+
+    let program = match wig_compile::compile(&sources) {
+        Ok(program) => program,
+        Err(err) => {
+            error!(%err, "the source is not valid wig");
+            return None;
+        }
+    };
+
+    match program.node(entry) {
+        Ok(tree) => placed(&tree),
+        Err(err) => {
+            error!(%err, entry, known = ?program.names(), "no tree built");
+            None
+        }
+    }
+}
+
+fn placed(tree: &Node) -> Option<Placed> {
+    match layout(tree) {
+        Ok(placed) => Some(placed),
+        Err(err) => {
+            error!(%err, "no layout");
+            None
+        }
     }
 }
 

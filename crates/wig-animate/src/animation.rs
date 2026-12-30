@@ -1,9 +1,12 @@
 use crate::lerp::color;
 use crate::lerp::scalar;
 use crate::mismatch::Mismatch;
+use wig_tree::Element;
 use wig_tree::Node;
-use wig_tree::Position;
+use wig_tree::Padding;
+use wig_tree::Size;
 use wig_tree::Style;
+use wig_tree::Text;
 
 pub struct Animation {
     keyframes: Vec<Node>,
@@ -49,7 +52,7 @@ fn check(a: &Node, b: &Node, path: &str) -> Result<(), Mismatch> {
         });
     }
 
-    if a.element != b.element {
+    if !alike(&a.element, &b.element) {
         return Err(Mismatch::Element {
             path: path.to_owned(),
         });
@@ -63,11 +66,11 @@ fn check(a: &Node, b: &Node, path: &str) -> Result<(), Mismatch> {
     }
 
     for (property, set) in [
-        ("width", a.style.width.is_some() == b.style.width.is_some()),
-        (
-            "height",
-            a.style.height.is_some() == b.style.height.is_some(),
-        ),
+        ("width", matching(a.style.width, b.style.width)),
+        ("height", matching(a.style.height, b.style.height)),
+        ("direction", a.style.direction == b.style.direction),
+        ("align", a.style.align == b.style.align),
+        ("justify", a.style.justify == b.style.justify),
         (
             "background",
             a.style.background.is_some() == b.style.background.is_some(),
@@ -88,10 +91,25 @@ fn check(a: &Node, b: &Node, path: &str) -> Result<(), Mismatch> {
     Ok(())
 }
 
+fn alike(a: &Element, b: &Element) -> bool {
+    match (a, b) {
+        (Element::Box, Element::Box) => true,
+        (Element::Text(a), Element::Text(b)) => a.content == b.content && a.font == b.font,
+        _ => false,
+    }
+}
+
+fn matching(a: Size, b: Size) -> bool {
+    matches!(
+        (a, b),
+        (Size::Auto, Size::Auto) | (Size::Px(_), Size::Px(_))
+    )
+}
+
 fn blend(a: &Node, b: &Node, t: f64) -> Node {
     Node {
         id: a.id.clone(),
-        element: a.element.clone(),
+        element: blend_element(&a.element, &b.element, t),
         style: blend_style(&a.style, &b.style, t),
         children: a
             .children
@@ -102,26 +120,40 @@ fn blend(a: &Node, b: &Node, t: f64) -> Node {
     }
 }
 
+fn blend_element(a: &Element, b: &Element, t: f64) -> Element {
+    match (a, b) {
+        (Element::Text(a), Element::Text(b)) => Element::Text(Text {
+            size: scalar(a.size, b.size, t),
+            color: color(a.color, b.color, t),
+            ..a.clone()
+        }),
+        _ => a.clone(),
+    }
+}
+
 fn blend_style(a: &Style, b: &Style, t: f64) -> Style {
     Style {
-        width: blend_option(a.width, b.width, t),
-        height: blend_option(a.height, b.height, t),
+        width: blend_size(a.width, b.width, t),
+        height: blend_size(a.height, b.height, t),
         border_radius: scalar(a.border_radius, b.border_radius, t),
         background: match (a.background, b.background) {
             (Some(left), Some(right)) => Some(color(left, right, t)),
             _ => a.background,
         },
         opacity: scalar(a.opacity, b.opacity, t),
-        position: Position {
-            x: scalar(a.position.x, b.position.x, t),
-            y: scalar(a.position.y, b.position.y, t),
+        grow: scalar(a.grow, b.grow, t),
+        gap: scalar(a.gap, b.gap, t),
+        padding: Padding {
+            x: scalar(a.padding.x, b.padding.x, t),
+            y: scalar(a.padding.y, b.padding.y, t),
         },
+        ..*a
     }
 }
 
-fn blend_option(a: Option<f64>, b: Option<f64>, t: f64) -> Option<f64> {
+fn blend_size(a: Size, b: Size, t: f64) -> Size {
     match (a, b) {
-        (Some(left), Some(right)) => Some(scalar(left, right, t)),
+        (Size::Px(left), Size::Px(right)) => Size::Px(scalar(left, right, t)),
         _ => a,
     }
 }

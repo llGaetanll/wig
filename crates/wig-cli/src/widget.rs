@@ -7,6 +7,7 @@ use wig_daemon::Request;
 use wig_daemon::Response;
 use wig_ir::Ir;
 use wig_ir::Store;
+use wig_layout::layout;
 
 use wig_project::ENTRY;
 use wig_project::Error;
@@ -21,12 +22,11 @@ const HELLO: &str = r#"main : Node
 let main =
     box {
         id = "root",
-        width = 200,
-        height = 80,
+        padding = { x = 16, y = 12 },
         radius = 12,
         background = #ececf0
     } [
-        text { id = "title", content = "hello", at = { x = 16, y = 32 } }
+        text { id = "title", content = "hello" }
     ]
 "#;
 
@@ -88,8 +88,16 @@ pub fn build(path: &Path) {
         return;
     }
 
-    if let Err(err) = program.node(ENTRY) {
-        error!(%err, entry = ENTRY, "no tree built");
+    let tree = match program.node(ENTRY) {
+        Ok(tree) => tree,
+        Err(err) => {
+            error!(%err, entry = ENTRY, "no tree built");
+            return;
+        }
+    };
+
+    if let Err(err) = layout(&tree) {
+        error!(%err, entry = ENTRY, "no layout");
         return;
     }
 

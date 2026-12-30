@@ -10,11 +10,11 @@ use gtk::glib::Error;
 use crate::comparison::Comparison;
 use wig_gtk::to_pixbuf;
 use wig_svg::to_svg;
-use wig_tree::Node;
+use wig_tree::Placed;
 
 const TOLERANCE: u8 = 16;
 
-pub fn compare(root: &Node, dir: &Path) -> Result<Comparison, Error> {
+pub fn compare(root: &Placed, dir: &Path) -> Result<Comparison, Error> {
     fs::create_dir_all(dir)
         .map_err(|err| Error::new(PixbufError::Failed, &format!("{dir:?}: {err}")))?;
 

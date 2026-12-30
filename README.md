@@ -57,7 +57,7 @@ ones before it:
 | `wig-prelude` | the module every module sees: `Eq`, `Ord`, `Num`, and what their impls call |
 | `wig-parse` | tokens to definitions, classes and impls |
 | `wig-resolve` | a name to the module that defines it, and whether it may be used there |
-| `wig-elements` | what `box` and `text` take, as ordinary signatures |
+| `wig-elements` | what `box`, `row`, `col` and `text` take, as ordinary signatures |
 | `wig-check` | the type of every definition, inferred, and checked against any signature |
 | `wig-mono` | a copy of each polymorphic function per type it is used at, with its methods chosen |
 | `wig-eval` | definitions to a `Node` |
@@ -65,10 +65,11 @@ ones before it:
 | `wig-ir` | a checked program as stored on disk, and the store it lives in |
 | `wig-fmt` | definitions back to text |
 | `wig-project` | a project on disk: its manifest, and its files as modules |
+| `wig-layout` | a tree to a placed one: where everything goes, and where text breaks |
 | `wig-animate` | between two trees, over time |
 | `wig-backend` | the one trait a backend implements |
-| `wig-svg` | a tree to SVG |
-| `wig-gtk` | a tree to a GTK window, and to a PNG |
+| `wig-svg` | a placed tree to SVG |
+| `wig-gtk` | a placed tree to a GTK window, and to a PNG |
 | `wig-daemon` | the runtime: a socket, and a window per loaded widget |
 | `wig-compare` | the two backends against each other, pixel by pixel |
 | `wig-lsp` | the language server: types on hover, definitions, uses, errors, formatting |

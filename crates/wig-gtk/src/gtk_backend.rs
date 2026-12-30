@@ -3,11 +3,15 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 
 use gtk::glib::BoolError;
+use gtk::glib::Propagation;
+use gtk::pango::FontDescription;
+use gtk::pango::SCALE;
 use gtk::prelude::Cast;
 use gtk::prelude::ContainerExt;
 use gtk::prelude::CssProviderExt;
 use gtk::prelude::FixedExt;
 use gtk::prelude::GtkWindowExt;
+use gtk::prelude::LayoutExt;
 use gtk::prelude::StyleContextExt;
 use gtk::prelude::WidgetExt;
 use gtk_layer_shell::Edge;
@@ -16,12 +20,9 @@ use gtk_layer_shell::LayerShell;
 use tracing::error;
 
 use wig_backend::Backend;
-use wig_tree::Element;
-use wig_tree::FONT_FAMILY;
-use wig_tree::FONT_SIZE;
-use wig_tree::Node;
-use wig_tree::Style;
-use wig_tree::TEXT_COLOR;
+use wig_tree::Content;
+use wig_tree::Paragraph;
+use wig_tree::Placed;
 
 const MARGIN: i32 = 16;
 
@@ -77,7 +78,7 @@ impl GtkBackend {
 }
 
 impl Backend for GtkBackend {
-    fn render(&mut self, root: &Node) {
+    fn render(&mut self, root: &Placed) {
         for child in self.window.children() {
             self.window.remove(&child);
         }
@@ -97,58 +98,86 @@ pub(crate) fn prefix() -> String {
     format!("wig{}", WINDOWS.fetch_add(1, Ordering::Relaxed))
 }
 
-pub(crate) fn build_tree(root: &Node, prefix: &str) -> (gtk::Widget, String) {
-    let mut css = format!(
-        "window {{ background-color: transparent; }}\n\
-         label {{ font-family: {FONT_FAMILY}; font-size: {FONT_SIZE}px; color: rgb({}, {}, {}); }}\n",
-        TEXT_COLOR.r, TEXT_COLOR.g, TEXT_COLOR.b
-    );
+pub(crate) fn build_tree(root: &Placed, prefix: &str) -> (gtk::Widget, String) {
+    let mut css = "window, layout { background-color: transparent; }\n".to_owned();
     let mut next = 0;
     let widget = build(root, prefix, &mut css, &mut next);
 
-    (widget, css)
+    let frame = gtk::Layout::new(gtk::Adjustment::NONE, gtk::Adjustment::NONE);
+    frame.set_size_request(root.width, root.height);
+    frame.put(&widget, 0, 0);
+
+    (frame.upcast(), css)
 }
 
-fn build(node: &Node, prefix: &str, css: &mut String, next: &mut usize) -> gtk::Widget {
+fn build(node: &Placed, prefix: &str, css: &mut String, next: &mut usize) -> gtk::Widget {
     let class = format!("{prefix}-{next}");
     *next += 1;
-    push_rules(&class, &node.style, css);
+    push_rules(&class, node, css);
 
-    let widget: gtk::Widget = match &node.element {
-        Element::Box => {
-            let fixed = gtk::Fixed::new();
+    let painted = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    painted.style_context().add_class(&format!("{class}-fill"));
+    painted.set_size_request(node.width, node.height);
 
-            for child in &node.children {
-                let built = build(child, prefix, css, next);
-                fixed.put(
-                    &built,
-                    child.style.position.x as i32,
-                    child.style.position.y as i32,
-                );
+    let fixed = gtk::Fixed::new();
+    fixed.set_widget_name(&node.id);
+    fixed.style_context().add_class(&class);
+    fixed.put(&painted, 0, 0);
+
+    match &node.content {
+        Content::Children(children) => {
+            for child in children {
+                fixed.put(&build(child, prefix, css, next), child.x, child.y);
             }
-
-            let painted = gtk::Box::new(gtk::Orientation::Vertical, 0);
-            painted.add(&fixed);
-
-            painted.upcast()
         }
-        Element::Text(text) => gtk::Label::new(Some(text)).upcast(),
-    };
+        Content::Text(paragraph) => {
+            fixed.put(&write_text(paragraph, node.width, node.height), 0, 0);
+        }
+    }
 
-    widget.set_widget_name(&node.id);
-    widget.style_context().add_class(&class);
-    widget.set_size_request(
-        node.style.width.map_or(-1, |w| w as i32),
-        node.style.height.map_or(-1, |h| h as i32),
-    );
-
-    widget
+    fixed.upcast()
 }
 
-fn push_rules(class: &str, style: &Style, css: &mut String) {
-    let _ = write!(css, ".{class} {{");
+fn write_text(paragraph: &Paragraph, width: i32, height: i32) -> gtk::Widget {
+    let area = gtk::DrawingArea::new();
+    area.set_size_request(width, height);
 
-    if let Some(c) = style.background {
+    let mut font = FontDescription::new();
+    font.set_family(&paragraph.font);
+    font.set_absolute_size(paragraph.size * f64::from(SCALE));
+
+    let paragraph = paragraph.clone();
+    area.connect_draw(move |area, cairo| {
+        let color = paragraph.color;
+        cairo.set_source_rgba(
+            f64::from(color.r) / 255.0,
+            f64::from(color.g) / 255.0,
+            f64::from(color.b) / 255.0,
+            color.a,
+        );
+
+        for line in &paragraph.lines {
+            let layout = area.create_pango_layout(Some(&line.text));
+            layout.set_font_description(Some(&font));
+            let ascent = f64::from(layout.baseline()) / f64::from(SCALE);
+            cairo.move_to(0.0, f64::from(line.baseline) - ascent);
+            pangocairo::functions::show_layout(cairo, &layout);
+        }
+
+        Propagation::Proceed
+    });
+
+    area.upcast()
+}
+
+fn push_rules(class: &str, node: &Placed, css: &mut String) {
+    if node.opacity < 1.0 {
+        let _ = writeln!(css, ".{class} {{ opacity: {}; }}", node.opacity);
+    }
+
+    let _ = write!(css, ".{class}-fill {{");
+
+    if let Some(c) = node.background {
         let _ = write!(
             css,
             " background-color: rgba({}, {}, {}, {});",
@@ -156,12 +185,8 @@ fn push_rules(class: &str, style: &Style, css: &mut String) {
         );
     }
 
-    if style.border_radius > 0.0 {
-        let _ = write!(css, " border-radius: {}px;", style.border_radius);
-    }
-
-    if style.opacity < 1.0 {
-        let _ = write!(css, " opacity: {};", style.opacity);
+    if node.border_radius > 0.0 {
+        let _ = write!(css, " border-radius: {}px;", node.border_radius);
     }
 
     let _ = writeln!(css, " }}");

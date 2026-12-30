@@ -6,7 +6,7 @@ use tracing::info;
 
 use crate::svg::to_svg;
 use wig_backend::Backend;
-use wig_tree::Node;
+use wig_tree::Placed;
 
 pub struct SvgBackend {
     path: PathBuf,
@@ -19,7 +19,7 @@ impl SvgBackend {
 }
 
 impl Backend for SvgBackend {
-    fn render(&mut self, root: &Node) {
+    fn render(&mut self, root: &Placed) {
         match fs::write(&self.path, to_svg(root)) {
             Ok(()) => info!(path = %self.path.display(), "frame written"),
             Err(err) => error!(%err, path = %self.path.display(), "frame not written"),
