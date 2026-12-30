@@ -1342,6 +1342,7 @@ dependencies = [
  "pangocairo",
  "tracing",
  "wig-backend",
+ "wig-layout",
  "wig-tree",
 ]
 

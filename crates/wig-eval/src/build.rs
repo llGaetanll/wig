@@ -3,6 +3,7 @@ use crate::value::Value;
 use wig_elements::takes_children;
 use wig_lex::Span;
 use wig_tree::Align;
+use wig_tree::Border;
 use wig_tree::Color;
 use wig_tree::Direction;
 use wig_tree::Element;
@@ -47,6 +48,7 @@ pub fn element(
             ("text", "content") => content = Some(text(value, span)?),
             ("text", "font") => words.font = text(value, span)?,
             ("text", "size") => words.size = number(value, span)?,
+            ("text", "weight") => words.weight = number(value, span)?,
             ("text", "color") => words.color = colour(value, span)?,
             ("box", "direction") => style.direction = direction(value, span)?,
             ("box" | "row" | "col", "width") => style.width = size(value, span)?,
@@ -56,6 +58,7 @@ pub fn element(
             ("box" | "row" | "col", "padding") => style.padding = padding(value, span)?,
             ("box" | "row" | "col", "align") => style.align = align(value, span)?,
             ("box" | "row" | "col", "justify") => style.justify = justify(value, span)?,
+            ("box" | "row" | "col", "border") => style.border = border(value, span)?,
             ("box" | "row" | "col", "radius") => style.border_radius = number(value, span)?,
             ("box" | "row" | "col", "background") => {
                 style.background = Some(colour(value, span)?);
@@ -177,6 +180,34 @@ fn justify(value: Value, span: Span) -> Result<Align, Error> {
     }
 }
 
+fn border(value: Value, span: Span) -> Result<Border, Error> {
+    let Value::Record(fields) = value else {
+        return Err(Error::WrongType {
+            span,
+            wanted: "a border",
+            found: value.name(),
+        });
+    };
+
+    let mut border = Border::default();
+
+    for (field, value) in fields {
+        match field.as_str() {
+            "width" => border.width = number(value, span)?,
+            "color" => border.color = colour(value, span)?,
+            field => {
+                return Err(Error::UnknownField {
+                    span,
+                    element: "a border",
+                    field: field.to_owned(),
+                });
+            }
+        }
+    }
+
+    Ok(border)
+}
+
 fn padding(value: Value, span: Span) -> Result<Padding, Error> {
     let Value::Record(fields) = value else {
         return Err(Error::WrongType {
@@ -217,7 +248,7 @@ fn nodes(value: Value, span: Span) -> Result<Vec<Node>, Error> {
     items
         .into_iter()
         .map(|item| match item {
-            Value::Element(node) => Ok(node),
+            Value::Element(node) => Ok(*node),
             found => Err(Error::WrongType {
                 span,
                 wanted: "a node",

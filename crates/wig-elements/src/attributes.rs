@@ -5,9 +5,11 @@ use wig_ast::Type;
 use wig_ast::TypeField;
 use wig_lex::Span;
 use wig_prelude::INTRINSIC;
+use wig_tree::Border;
 use wig_tree::Color;
 use wig_tree::FONT_FAMILY;
 use wig_tree::FONT_SIZE;
+use wig_tree::FONT_WEIGHT;
 use wig_tree::TEXT_COLOR;
 
 pub const ELEMENTS: [&str; 4] = ["box", "row", "col", "text"];
@@ -54,6 +56,7 @@ pub fn attributes(element: &str) -> Option<Vec<Attribute>> {
             out.push(required("content", named("Str")));
             out.push(defaulted("font", named("Str"), text(FONT_FAMILY)));
             out.push(defaulted("size", named("Num"), number(FONT_SIZE)));
+            out.push(defaulted("weight", named("Num"), number(FONT_WEIGHT)));
             out.push(defaulted("color", named("Color"), colour(TEXT_COLOR)));
         }
         _ => return None,
@@ -75,6 +78,7 @@ fn container() -> Vec<Attribute> {
         defaulted("padding", sides(), spelled(Kind::Record(Vec::new()))),
         defaulted("align", named("Align"), builtin("stretch")),
         defaulted("justify", named("Align"), builtin("start")),
+        defaulted("border", edge(), no_edge()),
         defaulted("radius", named("Num"), number(0.0)),
         defaulted(
             "background",
@@ -86,6 +90,33 @@ fn container() -> Vec<Attribute> {
 
 pub fn named(name: &str) -> Type {
     Type::Name(name.to_owned())
+}
+
+fn edge() -> Type {
+    Type::Record(
+        vec![
+            TypeField {
+                name: "width".to_owned(),
+                of: named("Num"),
+                default: Some(number(1.0)),
+            },
+            TypeField {
+                name: "color".to_owned(),
+                of: named("Color"),
+                default: None,
+            },
+        ],
+        None,
+    )
+}
+
+fn no_edge() -> Expr {
+    let Border { width, color } = Border::default();
+
+    spelled(Kind::Record(vec![
+        ("width".to_owned(), number(width)),
+        ("color".to_owned(), colour(color)),
+    ]))
 }
 
 fn sides() -> Type {

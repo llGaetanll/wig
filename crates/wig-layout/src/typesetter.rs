@@ -1,5 +1,5 @@
+use crate::font::describe;
 use pango::Context;
-use pango::FontDescription;
 use pango::Layout;
 use pango::SCALE;
 use pango::WrapMode;
@@ -71,6 +71,7 @@ impl Typesetter {
         Paragraph {
             font: text.font.clone(),
             size: text.size,
+            weight: text.weight,
             color: text.color,
             lines,
         }
@@ -78,7 +79,7 @@ impl Typesetter {
 
     fn set(&self, text: &Text, width: Option<f32>) -> Layout {
         let layout = Layout::new(&self.context);
-        layout.set_font_description(Some(&describe(text)));
+        layout.set_font_description(Some(&describe(&text.font, text.size, text.weight)));
         layout.set_wrap(WrapMode::Word);
         layout.set_width(width.map_or(-1, |width| {
             (f64::from(width.max(0.0)) * f64::from(SCALE)).ceil() as i32
@@ -89,19 +90,13 @@ impl Typesetter {
     }
 
     fn line(&self, text: &Text) -> (i32, i32) {
-        let metrics = self.context.metrics(Some(&describe(text)), None);
+        let metrics = self
+            .context
+            .metrics(Some(&describe(&text.font, text.size, text.weight)), None);
         let ascent = ceil(metrics.ascent());
 
         (ascent, ascent + ceil(metrics.descent()))
     }
-}
-
-fn describe(text: &Text) -> FontDescription {
-    let mut description = FontDescription::new();
-    description.set_family(&text.font);
-    description.set_absolute_size(text.size * f64::from(SCALE));
-
-    description
 }
 
 fn ceil(units: i32) -> i32 {

@@ -1,4 +1,5 @@
 use crate::align::Align;
+use crate::border::Border;
 use crate::color::Color;
 use crate::direction::Direction;
 use crate::padding::Padding;
@@ -14,6 +15,7 @@ pub struct Style {
     pub padding: Padding,
     pub align: Align,
     pub justify: Align,
+    pub border: Border,
     pub border_radius: f64,
     pub background: Option<Color>,
     pub opacity: f64,
@@ -30,6 +32,7 @@ impl Default for Style {
             padding: Padding::default(),
             align: Align::Stretch,
             justify: Align::Start,
+            border: Border::default(),
             border_radius: 0.0,
             background: None,
             opacity: 1.0,

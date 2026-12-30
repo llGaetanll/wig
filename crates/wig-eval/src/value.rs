@@ -15,7 +15,7 @@ pub enum Value {
     Align(Align),
     Record(Vec<(String, Value)>),
     List(Vec<Value>),
-    Element(Node),
+    Element(Box<Node>),
     Function { name: String, given: Vec<Value> },
 }
 

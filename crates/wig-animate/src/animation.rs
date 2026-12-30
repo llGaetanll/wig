@@ -1,6 +1,7 @@
 use crate::lerp::color;
 use crate::lerp::scalar;
 use crate::mismatch::Mismatch;
+use wig_tree::Border;
 use wig_tree::Element;
 use wig_tree::Node;
 use wig_tree::Padding;
@@ -94,7 +95,9 @@ fn check(a: &Node, b: &Node, path: &str) -> Result<(), Mismatch> {
 fn alike(a: &Element, b: &Element) -> bool {
     match (a, b) {
         (Element::Box, Element::Box) => true,
-        (Element::Text(a), Element::Text(b)) => a.content == b.content && a.font == b.font,
+        (Element::Text(a), Element::Text(b)) => {
+            a.content == b.content && a.font == b.font && a.weight == b.weight
+        }
         _ => false,
     }
 }
@@ -135,6 +138,10 @@ fn blend_style(a: &Style, b: &Style, t: f64) -> Style {
     Style {
         width: blend_size(a.width, b.width, t),
         height: blend_size(a.height, b.height, t),
+        border: Border {
+            width: scalar(a.border.width, b.border.width, t),
+            color: color(a.border.color, b.border.color, t),
+        },
         border_radius: scalar(a.border_radius, b.border_radius, t),
         background: match (a.background, b.background) {
             (Some(left), Some(right)) => Some(color(left, right, t)),

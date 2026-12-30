@@ -1,3 +1,4 @@
+use crate::border::Border;
 use crate::color::Color;
 use crate::content::Content;
 
@@ -8,6 +9,7 @@ pub struct Placed {
     pub y: i32,
     pub width: i32,
     pub height: i32,
+    pub border: Border,
     pub border_radius: f64,
     pub background: Option<Color>,
     pub opacity: f64,

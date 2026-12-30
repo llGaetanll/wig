@@ -1,6 +1,7 @@
 use wig_layout::Error;
 use wig_layout::layout;
 use wig_tree::Align;
+use wig_tree::Border;
 use wig_tree::Content;
 use wig_tree::Direction;
 use wig_tree::Element;
@@ -209,4 +210,56 @@ fn text_without_a_size_is_refused() {
     });
 
     assert!(matches!(layout(&root), Err(Error::TextSize { .. })));
+}
+
+#[test]
+fn heavier_text_is_measured_as_heavier() {
+    let weighed = |weight| {
+        let mut node = text("some words of text");
+        node.element = Element::Text(Text {
+            weight,
+            ..Text::new("some words of text")
+        });
+
+        layout(&node)
+    };
+
+    let normal = weighed(400.0).expect("the tree has a layout");
+    let bold = weighed(700.0).expect("the tree has a layout");
+
+    assert!(bold.width > normal.width);
+    assert!(matches!(weighed(450.0), Err(Error::TextWeight { .. })));
+}
+
+#[test]
+fn a_radius_is_at_most_half_of_the_shorter_side() {
+    let root = place(&node(
+        "root",
+        Style {
+            border_radius: 50.0,
+            ..sized(40.0, 21.0)
+        },
+        vec![],
+    ));
+
+    assert_eq!(root.border_radius, 10.5);
+}
+
+#[test]
+fn a_border_takes_whole_pixels_inside_the_box() {
+    let root = place(&node(
+        "root",
+        Style {
+            border: Border {
+                width: 1.6,
+                ..Border::default()
+            },
+            padding: Padding { x: 3.0, y: 0.0 },
+            ..sized(40.0, 20.0)
+        },
+        vec![node("a", Style::default(), vec![])],
+    ));
+
+    assert_eq!(root.border.width, 2.0);
+    assert_eq!(rect(&children(&root)[0]), (5, 2, 30, 0));
 }

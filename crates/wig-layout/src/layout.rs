@@ -13,8 +13,10 @@ use taffy::style_helpers::auto;
 use taffy::style_helpers::length;
 
 use crate::error::Error;
+use crate::font::weight;
 use crate::typesetter::Typesetter;
 use wig_tree::Align;
+use wig_tree::Border;
 use wig_tree::Content;
 use wig_tree::Direction;
 use wig_tree::Element;
@@ -72,6 +74,13 @@ fn add(node: &Node, typesetter: &Typesetter, tree: &mut TaffyTree<Text>) -> Resu
             });
         }
 
+        if weight(text.weight).is_none() {
+            return Err(Error::TextWeight {
+                id: node.id.clone(),
+                weight: text.weight,
+            });
+        }
+
         return tree
             .new_leaf_with_context(style, text.clone())
             .map_err(solver);
@@ -117,7 +126,14 @@ fn place(
         y: found.location.y as i32,
         width: found.size.width as i32,
         height: found.size.height as i32,
-        border_radius: node.style.border_radius,
+        border: Border {
+            width: thickness(&node.style),
+            color: node.style.border.color,
+        },
+        border_radius: node
+            .style
+            .border_radius
+            .min(f64::from(found.size.width.min(found.size.height)) / 2.0),
         background: node.style.background,
         opacity: node.style.opacity,
         content,
@@ -146,6 +162,12 @@ fn translate(style: &Style) -> taffy::Style {
             top: length(style.padding.y),
             bottom: length(style.padding.y),
         },
+        border: Rect {
+            left: length(thickness(style)),
+            right: length(thickness(style)),
+            top: length(thickness(style)),
+            bottom: length(thickness(style)),
+        },
         align_items: match style.align {
             Align::Start => AlignItems::FLEX_START,
             Align::Center => AlignItems::CENTER,
@@ -159,6 +181,10 @@ fn translate(style: &Style) -> taffy::Style {
         },
         ..taffy::Style::default()
     }
+}
+
+fn thickness(style: &Style) -> f64 {
+    style.border.width.round().max(0.0)
 }
 
 fn extent(size: Size) -> Dimension {

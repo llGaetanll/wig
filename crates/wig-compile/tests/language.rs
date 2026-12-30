@@ -584,6 +584,27 @@ fn one_side_of_a_padding_may_be_left_out() {
 }
 
 #[test]
+fn a_border_is_one_pixel_unless_it_says_otherwise() {
+    let program = parse(
+        r#"
+        let main = row { id = "r" } [
+            box { id = "none" } [],
+            box { id = "thin", border = { color = #c84b31 } } [],
+            box { id = "thick", border = { width = 3, color = #c84b31 } } []
+        ]
+        "#,
+    );
+    let tree = program.node("main").expect("the tree builds");
+    let widths: Vec<f64> = tree
+        .children
+        .iter()
+        .map(|child| child.style.border.width)
+        .collect();
+
+    assert_eq!(widths, [0.0, 1.0, 3.0]);
+}
+
+#[test]
 fn a_bare_number_is_not_a_size() {
     let found = refuse(r#"let main = box { id = "x", width = 320 } []"#);
 

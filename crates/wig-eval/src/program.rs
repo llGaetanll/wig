@@ -74,7 +74,7 @@ impl Program {
             .map_err(|err| err.within(entry))?;
 
         match value {
-            Value::Element(node) => Ok(node),
+            Value::Element(node) => Ok(*node),
             found => Err(Error::WrongType {
                 span: definition.span,
                 wanted: "a node",
@@ -498,9 +498,9 @@ impl Program {
         let children = (!values.is_empty()).then(|| values.remove(0));
 
         match given {
-            Value::Record(fields) => Ok(Value::Element(element_from(
+            Value::Record(fields) => Ok(Value::Element(Box::new(element_from(
                 element, fields, children, span,
-            )?)),
+            )?))),
             found => Err(Error::WrongType {
                 span,
                 wanted: "a record",

@@ -26,9 +26,13 @@ What `box`, `row` and `col` take:
 | `padding` | `{ x : Num, y : Num }` | `0` each | inside the edge |
 | `align` | `Align` | `stretch` | across the direction |
 | `justify` | `Align` | `start` | along the direction; not `stretch` |
-| `radius` | `Num` | `0` | |
+| `border` | `{ width : Num = 1, color : Color }` | none | inside the edge, in whole pixels |
+| `radius` | `Num` | `0` | at most half of the shorter side |
 | `background` | `Color` | clear | |
 | `opacity` | `Num` | `1` | |
+
+A border takes up room, so what a box holds starts after its border and then its
+padding. The background goes under it, which shows when a border is translucent.
 
 Children that do not fit shrink, one with a size in `px` included, but never
 below what they hold. After that they overflow. The root has no limit on its
@@ -36,13 +40,16 @@ size, so it is as large as it says or as what it holds.
 
 ## Text
 
-`text` takes `content`, `font`, `size`, `color` and `opacity`. It wraps between
+`text` takes `content`, `font`, `size`, `weight`, `color` and `opacity`. It wraps between
 words when it has less room than it needs. A word wider than the room it has
 overflows.
 
 `font` is the name of an installed font. One that is not installed is an error,
 because a different font in its place would be a different layout. The default is
 Liberation Sans at 14.
+
+`weight` is a hundred from `100` to `900`, and `400` when left out. It is not
+part of the font's name: `Inter` at `500` is Inter Medium.
 
 ## Who decides
 
@@ -55,5 +62,5 @@ out.
 
 ## Not in
 
-Margins, borders, shadows, transforms, overlap, percentages, minimum and maximum
-sizes, font weight, ellipsis. A style is added when something needs it.
+Margins, shadows, transforms, overlap, percentages, minimum and maximum
+sizes, ellipsis. A style is added when something needs it.

@@ -1,4 +1,5 @@
 pub mod align;
+pub mod border;
 pub mod color;
 pub mod content;
 pub mod defaults;
@@ -14,10 +15,12 @@ pub mod style;
 pub mod text;
 
 pub use crate::align::Align;
+pub use crate::border::Border;
 pub use crate::color::Color;
 pub use crate::content::Content;
 pub use crate::defaults::FONT_FAMILY;
 pub use crate::defaults::FONT_SIZE;
+pub use crate::defaults::FONT_WEIGHT;
 pub use crate::defaults::TEXT_COLOR;
 pub use crate::direction::Direction;
 pub use crate::element::Element;

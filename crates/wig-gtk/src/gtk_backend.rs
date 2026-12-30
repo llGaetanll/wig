@@ -4,7 +4,6 @@ use std::sync::atomic::Ordering;
 
 use gtk::glib::BoolError;
 use gtk::glib::Propagation;
-use gtk::pango::FontDescription;
 use gtk::pango::SCALE;
 use gtk::prelude::Cast;
 use gtk::prelude::ContainerExt;
@@ -20,6 +19,8 @@ use gtk_layer_shell::LayerShell;
 use tracing::error;
 
 use wig_backend::Backend;
+use wig_layout::describe;
+use wig_tree::Border;
 use wig_tree::Content;
 use wig_tree::Paragraph;
 use wig_tree::Placed;
@@ -142,9 +143,7 @@ fn write_text(paragraph: &Paragraph, width: i32, height: i32) -> gtk::Widget {
     let area = gtk::DrawingArea::new();
     area.set_size_request(width, height);
 
-    let mut font = FontDescription::new();
-    font.set_family(&paragraph.font);
-    font.set_absolute_size(paragraph.size * f64::from(SCALE));
+    let font = describe(&paragraph.font, paragraph.size, paragraph.weight);
 
     let paragraph = paragraph.clone();
     area.connect_draw(move |area, cairo| {
@@ -181,6 +180,15 @@ fn push_rules(class: &str, node: &Placed, css: &mut String) {
         let _ = write!(
             css,
             " background-color: rgba({}, {}, {}, {});",
+            c.r, c.g, c.b, c.a
+        );
+    }
+
+    if node.border.width > 0.0 {
+        let Border { width, color: c } = node.border;
+        let _ = write!(
+            css,
+            " border: {width}px solid rgba({}, {}, {}, {});",
             c.r, c.g, c.b, c.a
         );
     }

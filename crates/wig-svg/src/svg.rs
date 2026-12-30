@@ -45,6 +45,16 @@ fn push(node: &Placed, out: &mut String, depth: usize) {
         );
     }
 
+    if node.border.width > 0.0 && node.border.color.a > 0.0 {
+        let _ = writeln!(
+            out,
+            r#"{pad}  <path d="{}" fill-rule="evenodd" fill="{}" fill-opacity="{}"/>"#,
+            ring(node),
+            rgb(node.border.color),
+            node.border.color.a
+        );
+    }
+
     match &node.content {
         Content::Children(children) => {
             for child in children {
@@ -55,10 +65,11 @@ fn push(node: &Placed, out: &mut String, depth: usize) {
             for line in &paragraph.lines {
                 let _ = writeln!(
                     out,
-                    r#"{pad}  <text x="0" y="{}" font-family="'{}'" font-size="{}" fill="{}" fill-opacity="{}" xml:space="preserve">{}</text>"#,
+                    r#"{pad}  <text x="0" y="{}" font-family="'{}'" font-size="{}" font-weight="{}" fill="{}" fill-opacity="{}" xml:space="preserve">{}</text>"#,
                     line.baseline,
                     escape(&paragraph.font),
                     paragraph.size,
+                    paragraph.weight,
                     rgb(paragraph.color),
                     paragraph.color.a,
                     escape(&line.text)
@@ -68,6 +79,33 @@ fn push(node: &Placed, out: &mut String, depth: usize) {
     }
 
     let _ = writeln!(out, "{pad}</g>");
+}
+
+fn ring(node: &Placed) -> String {
+    let inset = node.border.width;
+    let outer = outline(node, 0.0, node.border_radius);
+    let inner = outline(node, inset, (node.border_radius - inset).max(0.0));
+
+    format!("{outer} {inner}")
+}
+
+fn outline(node: &Placed, inset: f64, radius: f64) -> String {
+    let right = f64::from(node.width) - inset;
+    let bottom = f64::from(node.height) - inset;
+    let across = right - inset - 2.0 * radius;
+    let along = bottom - inset - 2.0 * radius;
+    let corner = |x: f64, y: f64| format!("a{radius} {radius} 0 0 1 {x} {y}");
+
+    format!(
+        "M{} {inset}h{across}{}v{along}{}h{}{}v{}{}z",
+        inset + radius,
+        corner(radius, radius),
+        corner(-radius, radius),
+        -across,
+        corner(-radius, -radius),
+        -along,
+        corner(radius, -radius),
+    )
 }
 
 fn visible(background: Option<Color>) -> Option<Color> {
@@ -88,6 +126,7 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use crate::svg::to_svg;
+    use wig_tree::Border;
     use wig_tree::Color;
     use wig_tree::Content;
     use wig_tree::Line;
@@ -101,6 +140,7 @@ mod tests {
             y: 0,
             width: 40,
             height: 20,
+            border: Border::default(),
             border_radius: 4.0,
             background: Some(background),
             opacity: 1.0,
@@ -120,6 +160,7 @@ mod tests {
                 Content::Text(Paragraph {
                     font: "Liberation Sans".into(),
                     size: 14.0,
+                    weight: 400.0,
                     color: Color::rgb(0, 0, 0),
                     lines: vec![Line {
                         text: "hi".into(),
@@ -141,7 +182,7 @@ mod tests {
                 "  <g id=\"root\" transform=\"translate(0, 0)\">\n",
                 "    <rect width=\"40\" height=\"20\" rx=\"4\" fill=\"rgb(255, 0, 0)\" fill-opacity=\"1\"/>\n",
                 "    <g id=\"greeting\" transform=\"translate(2, 3)\">\n",
-                "      <text x=\"0\" y=\"13\" font-family=\"'Liberation Sans'\" font-size=\"14\" fill=\"rgb(0, 0, 0)\" fill-opacity=\"1\" xml:space=\"preserve\">hi</text>\n",
+                "      <text x=\"0\" y=\"13\" font-family=\"'Liberation Sans'\" font-size=\"14\" font-weight=\"400\" fill=\"rgb(0, 0, 0)\" fill-opacity=\"1\" xml:space=\"preserve\">hi</text>\n",
                 "    </g>\n",
                 "  </g>\n",
                 "</svg>\n",
@@ -158,5 +199,24 @@ mod tests {
         );
 
         assert!(!to_svg(&tree).contains("<rect"));
+    }
+
+    #[test]
+    fn a_border_is_a_ring_inside_the_edge() {
+        let tree = Placed {
+            border: Border {
+                width: 1.0,
+                color: Color::rgb(0, 0, 255),
+            },
+            ..placed(
+                "root",
+                Color::rgba(0, 0, 0, 0.0),
+                Content::Children(Vec::new()),
+            )
+        };
+        let svg = to_svg(&tree);
+
+        assert!(svg.contains("M4 0h32a4 4 0 0 1 4 4v12"));
+        assert!(svg.contains("M4 1h32a3 3 0 0 1 3 3v12"));
     }
 }
