@@ -3,9 +3,10 @@ use crate::border::Border;
 use crate::color::Color;
 use crate::direction::Direction;
 use crate::padding::Padding;
+use crate::shadow::Shadow;
 use crate::size::Size;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Style {
     pub width: Size,
     pub height: Size,
@@ -17,6 +18,7 @@ pub struct Style {
     pub justify: Align,
     pub border: Border,
     pub border_radius: f64,
+    pub shadow: Vec<Shadow>,
     pub background: Option<Color>,
     pub opacity: f64,
 }
@@ -34,6 +36,7 @@ impl Default for Style {
             justify: Align::Start,
             border: Border::default(),
             border_radius: 0.0,
+            shadow: Vec::new(),
             background: None,
             opacity: 1.0,
         }

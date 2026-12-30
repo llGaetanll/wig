@@ -366,7 +366,7 @@ unless the class says `pub`, and are reached through a path:
 `impl anim::Mix for Str`, `anim::mix a b 0.5`. The prelude is a module seen
 from every module without a path. It holds `Eq`, `Ord` and `Num` and their
 impls, and the operators are their methods. It also holds the sizes, directions
-and alignments, none of which has an impl.
+and alignments, none of which has an impl, and the alias `Shadow`.
 
 Nothing is decided while the program runs. The compiler makes a copy of each
 function for each type it is used at, starting from the definitions that are

@@ -23,6 +23,9 @@ in it, which would undo the layout when a child overflows, so that `GtkBox` is
 beside the children rather than around them, and the root sits in a `GtkLayout`,
 which keeps the size it is given.
 
+GTK 3 also blurs a shadow twice as far as CSS says to and stacks a list of them
+the other way up. The GTK backend corrects for both.
+
 Text is drawn by each target in its own way: GTK hints glyphs and spaces them in
 whole pixels, and librsvg does neither. Every line starts at the same place and
 holds the same words, but its end can be a few pixels apart. Everything else

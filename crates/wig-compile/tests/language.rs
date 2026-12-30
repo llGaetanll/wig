@@ -641,3 +641,49 @@ fn children_are_not_justified_by_stretching() {
 
     assert!(matches!(fail(&program, "main"), Eval::WrongType { .. }));
 }
+
+#[test]
+fn shadows_are_a_list_and_each_has_defaults() {
+    let program = parse(
+        r#"
+        small : [Shadow]
+        let small = [{ y = 1, color = #000 }, { blur = 2, spread = -1, color = #000 }]
+
+        let main = row { id = "r" } [
+            box { id = "none" } [],
+            box { id = "named", shadow = small } [],
+            box { id = "written", shadow = [{ x = 4, color = #000 }] } []
+        ]
+        "#,
+    );
+    let tree = program.node("main").expect("the tree builds");
+    let shadows: Vec<_> = tree
+        .children
+        .iter()
+        .map(|child| child.style.shadow.clone())
+        .collect();
+
+    assert!(shadows[0].is_empty());
+    assert_eq!((shadows[1][0].y, shadows[1][0].blur), (1.0, 0.0));
+    assert_eq!((shadows[1][1].y, shadows[1][1].spread), (0.0, -1.0));
+    assert_eq!(shadows[2][0].x, 4.0);
+}
+
+#[test]
+fn a_default_is_there_on_a_definition_that_leaves_it_out() {
+    let program = parse(
+        r#"
+        look : { side : Num = 7 }
+        let look = {}
+
+        make : Num -> { side : Num = 8 }
+        let make n = {}
+
+        let main = box { id = "x", width = px look.side, height = px (make 1).side } []
+        "#,
+    );
+    let tree = program.node("main").expect("the tree builds");
+
+    assert_eq!(tree.style.width, Size::Px(7.0));
+    assert_eq!(tree.style.height, Size::Px(8.0));
+}

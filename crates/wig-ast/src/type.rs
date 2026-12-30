@@ -55,4 +55,12 @@ impl Type {
 
         out
     }
+
+    pub fn after(&self, arguments: usize) -> Option<&Self> {
+        match (arguments, self) {
+            (0, _) => Some(self),
+            (_, Self::Function(_, to)) => to.after(arguments - 1),
+            _ => None,
+        }
+    }
 }

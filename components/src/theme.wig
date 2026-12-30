@@ -52,3 +52,25 @@ pub let dark =
     }
 
 pub let current = light
+
+--[[ Shadows, from the flattest to the highest. ]]--
+
+faint : [Shadow]
+pub let faint =
+    [
+        { y = 1, blur = 2, color = #0000000d }
+    ]
+
+small : [Shadow]
+pub let small =
+    [
+        { y = 1, blur = 3, color = #0000001a },
+        { y = 1, blur = 2, spread = -1, color = #0000001a }
+    ]
+
+medium : [Shadow]
+pub let medium =
+    [
+        { y = 4, blur = 6, spread = -1, color = #0000001a },
+        { y = 2, blur = 4, spread = -2, color = #0000001a }
+    ]

@@ -22,6 +22,7 @@ use wig_tree::Direction;
 use wig_tree::Element;
 use wig_tree::Node;
 use wig_tree::Placed;
+use wig_tree::Shadow;
 use wig_tree::Size;
 use wig_tree::Style;
 use wig_tree::Text;
@@ -134,6 +135,15 @@ fn place(
             .style
             .border_radius
             .min(f64::from(found.size.width.min(found.size.height)) / 2.0),
+        shadow: node
+            .style
+            .shadow
+            .iter()
+            .map(|shadow| Shadow {
+                blur: shadow.blur.max(0.0),
+                ..*shadow
+            })
+            .collect(),
         background: node.style.background,
         opacity: node.style.opacity,
         content,

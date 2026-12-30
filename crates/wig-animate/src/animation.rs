@@ -5,6 +5,7 @@ use wig_tree::Border;
 use wig_tree::Element;
 use wig_tree::Node;
 use wig_tree::Padding;
+use wig_tree::Shadow;
 use wig_tree::Size;
 use wig_tree::Style;
 use wig_tree::Text;
@@ -69,6 +70,7 @@ fn check(a: &Node, b: &Node, path: &str) -> Result<(), Mismatch> {
     for (property, set) in [
         ("width", matching(a.style.width, b.style.width)),
         ("height", matching(a.style.height, b.style.height)),
+        ("shadow", a.style.shadow.len() == b.style.shadow.len()),
         ("direction", a.style.direction == b.style.direction),
         ("align", a.style.align == b.style.align),
         ("justify", a.style.justify == b.style.justify),
@@ -154,7 +156,21 @@ fn blend_style(a: &Style, b: &Style, t: f64) -> Style {
             x: scalar(a.padding.x, b.padding.x, t),
             y: scalar(a.padding.y, b.padding.y, t),
         },
-        ..*a
+        shadow: a
+            .shadow
+            .iter()
+            .zip(&b.shadow)
+            .map(|(left, right)| Shadow {
+                x: scalar(left.x, right.x, t),
+                y: scalar(left.y, right.y, t),
+                blur: scalar(left.blur, right.blur, t),
+                spread: scalar(left.spread, right.spread, t),
+                color: color(left.color, right.color, t),
+            })
+            .collect(),
+        direction: a.direction,
+        align: a.align,
+        justify: a.justify,
     }
 }
 

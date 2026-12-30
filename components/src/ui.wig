@@ -64,7 +64,8 @@ pub let card { id, width, gap } cs =
         radius = 14,
         padding = { x = 24, y = 24 },
         background = theme::current.card,
-        border = { color = theme::current.border }
+        border = { color = theme::current.border },
+        shadow = theme::small
     } cs
 
 pub let card_header { id, name, about } =
@@ -80,7 +81,8 @@ pub let menu { id, width } cs =
         radius = 8,
         padding = { x = 4, y = 4 },
         background = theme::current.card,
-        border = { color = theme::current.border }
+        border = { color = theme::current.border },
+        shadow = theme::medium
     } cs
 
 menu_item : { id : Str, glyph : Str, name : Str, keys : Str, active : Bool = false } -> Node
@@ -130,10 +132,16 @@ let clear = #00000000
 
 --[[ What a button or a badge is drawn in, and how large a button is. ]]--
 
-pub type Look = { fill : Color, ink : Color, line : Color }
+pub type Look = {
+    fill : Color,
+    ink : Color,
+    line : Color,
+    shadow : [Shadow] = []
+}
 
 pub type Scale = { height : Num, inset : Num }
 
+primary : Look
 pub let primary =
     {
         fill = theme::current.primary,
@@ -141,6 +149,7 @@ pub let primary =
         line = theme::current.primary
     }
 
+secondary : Look
 pub let secondary =
     {
         fill = theme::current.secondary,
@@ -148,6 +157,7 @@ pub let secondary =
         line = theme::current.secondary
     }
 
+danger : Look
 pub let danger =
     {
         fill = theme::current.danger,
@@ -155,13 +165,16 @@ pub let danger =
         line = theme::current.danger
     }
 
+outline : Look
 pub let outline =
     {
         fill = theme::current.field,
         ink = theme::current.ink,
-        line = theme::current.line
+        line = theme::current.line,
+        shadow = theme::faint
     }
 
+ghost : Look
 pub let ghost = { fill = clear, ink = theme::current.ink, line = clear }
 
 pub let small = { height = 32, inset = 11 }
@@ -182,7 +195,8 @@ pub let button { id, name, glyph, grow, look, size } =
         radius = 8,
         padding = { x = size.inset },
         background = look.fill,
-        border = { color = look.line }
+        border = { color = look.line },
+        shadow = look.shadow
     } (if glyph == "" then
         [
             button_name name look.ink
@@ -206,7 +220,8 @@ pub let icon_button { id, glyph, look, radius } =
         justify = center,
         radius,
         background = look.fill,
-        border = { color = look.line }
+        border = { color = look.line },
+        shadow = look.shadow
     } [
         icon { id = "icon", glyph, color = look.ink }
     ]
@@ -268,22 +283,19 @@ pub let input_empty { id, content } =
     ]
 
 pub let input_focused { id, content } =
-    box {
+    row {
         id,
-        radius = 11,
-        border = { width = 3, color = theme::current.halo }
-    } [
-        row {
-            id = "field",
-            height = px 36,
-            align = center,
-            padding = { x = 11 },
-            radius = 8,
-            background = theme::current.field,
-            border = { color = theme::current.ring }
-        } [
-            body { id = "content", content }
+        height = px 36,
+        align = center,
+        padding = { x = 11 },
+        radius = 8,
+        background = theme::current.field,
+        border = { color = theme::current.ring },
+        shadow = [
+            { spread = 3, color = theme::current.halo }
         ]
+    } [
+        body { id = "content", content }
     ]
 
 pub let input_icon { id, glyph, content } =
@@ -301,7 +313,8 @@ let entry { id } cs =
         padding = { x = 11 },
         radius = 8,
         background = theme::current.field,
-        border = { color = theme::current.line }
+        border = { color = theme::current.line },
+        shadow = theme::faint
     } cs
 
 pub let select { id, content } =
@@ -322,7 +335,8 @@ pub let textarea { id, content } =
         padding = { x = 11, y = 8 },
         radius = 8,
         background = theme::current.field,
-        border = { color = theme::current.line }
+        border = { color = theme::current.line },
+        shadow = theme::faint
     } [
         hint { id = "content", content }
     ]
@@ -352,7 +366,8 @@ pub let checkbox { id, on } =
             height = px 16,
             radius = 4,
             background = theme::current.field,
-            border = { color = theme::current.line }
+            border = { color = theme::current.line },
+            shadow = theme::faint
         } []
 
 pub let radio { id, on } =
@@ -364,7 +379,8 @@ pub let radio { id, on } =
         align = center,
         justify = center,
         background = theme::current.field,
-        border = { color = theme::current.line }
+        border = { color = theme::current.line },
+        shadow = theme::faint
     } [
         box {
             id = "mark",
@@ -422,7 +438,8 @@ pub let slider { id, amount } =
             height = px 16,
             radius = 8,
             background = #ffffff,
-            border = { color = theme::current.primary }
+            border = { color = theme::current.primary },
+            shadow = theme::small
         } [],
         box {
             id = "left",
@@ -484,7 +501,8 @@ pub let tab { id, name, on } =
         justify = center,
         radius = 8,
         background = if on then theme::current.active else clear,
-        border = { color = if on then theme::current.active_line else clear }
+        border = { color = if on then theme::current.active_line else clear },
+        shadow = if on then theme::small else []
     } [
         text {
             id = "name",

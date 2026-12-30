@@ -27,12 +27,23 @@ What `box`, `row` and `col` take:
 | `align` | `Align` | `stretch` | across the direction |
 | `justify` | `Align` | `start` | along the direction; not `stretch` |
 | `border` | `{ width : Num = 1, color : Color }` | none | inside the edge, in whole pixels |
+| `shadow` | `[Shadow]` | `[]` | outside the edge, the first on top |
 | `radius` | `Num` | `0` | at most half of the shorter side |
 | `background` | `Color` | clear | |
 | `opacity` | `Num` | `1` | |
 
 A border takes up room, so what a box holds starts after its border and then its
 padding. The background goes under it, which shows when a border is translucent.
+
+A `Shadow` is `{ x : Num = 0, y : Num = 0, blur : Num = 0, spread : Num = 0,
+color : Color }`, and means what it does in CSS. A box takes a list of them
+because a convincing one is often two: a wide faint one and a tight one under
+it. A shadow takes up no room and is not drawn under the box itself, which shows
+when the box is translucent. A window is as large as its root, so a root with a
+shadow needs padding around it to be seen: put it in a `box` with `padding`.
+
+A shadow kept in a definition needs its type written, `small : [Shadow]`, since
+that is what fills in the fields it leaves out.
 
 Children that do not fit shrink, one with a size in `px` included, but never
 below what they hold. After that they overflow. The root has no limit on its
@@ -62,5 +73,5 @@ out.
 
 ## Not in
 
-Margins, shadows, transforms, overlap, percentages, minimum and maximum
+Margins, inner shadows, transforms, overlap, percentages, minimum and maximum
 sizes, ellipsis. A style is added when something needs it.

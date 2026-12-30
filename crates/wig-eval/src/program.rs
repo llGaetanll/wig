@@ -256,7 +256,12 @@ impl Program {
         }
 
         running.push(name.to_owned());
-        let value = self.eval(&definition.body, &mut Vec::new(), running);
+        let value = self
+            .eval(&definition.body, &mut Vec::new(), running)
+            .and_then(|value| match &definition.signature {
+                Some(signature) => self.complete(value, signature, running),
+                None => Ok(value),
+            });
         running.pop();
 
         value.map_err(|err| err.within(name))
@@ -366,7 +371,18 @@ impl Program {
         }
 
         running.push(name.clone());
-        let value = self.eval(&definition.body, &mut inner, running);
+        let value = self
+            .eval(&definition.body, &mut inner, running)
+            .and_then(|value| {
+                match definition
+                    .signature
+                    .as_ref()
+                    .and_then(|signature| signature.after(definition.parameters.len()))
+                {
+                    Some(result) => self.complete(value, result, running),
+                    None => Ok(value),
+                }
+            });
         running.pop();
 
         value.map_err(|err| err.within(&name))
@@ -442,13 +458,16 @@ impl Program {
         declared: &Type,
         running: &mut Vec<String>,
     ) -> Result<Value, Error> {
-        let Type::Record(fields, _) = declared else {
-            return Ok(value);
-        };
-
-        let mut given = match value {
-            Value::Record(given) => given,
-            found => return Ok(found),
+        let (fields, mut given) = match (declared, value) {
+            (Type::List(of), Value::List(items)) => {
+                return items
+                    .into_iter()
+                    .map(|item| self.complete(item, of, running))
+                    .collect::<Result<_, _>>()
+                    .map(Value::List);
+            }
+            (Type::Record(fields, _), Value::Record(given)) => (fields, given),
+            (_, value) => return Ok(value),
         };
 
         for field in fields {

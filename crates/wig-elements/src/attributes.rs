@@ -79,6 +79,11 @@ fn container() -> Vec<Attribute> {
         defaulted("align", named("Align"), builtin("stretch")),
         defaulted("justify", named("Align"), builtin("start")),
         defaulted("border", edge(), no_edge()),
+        defaulted(
+            "shadow",
+            Type::List(Box::new(shade())),
+            spelled(Kind::List(Vec::new())),
+        ),
         defaulted("radius", named("Num"), number(0.0)),
         defaulted(
             "background",
@@ -94,17 +99,19 @@ pub fn named(name: &str) -> Type {
 
 fn edge() -> Type {
     Type::Record(
+        vec![part("width", number(1.0)), whole("color", named("Color"))],
+        None,
+    )
+}
+
+fn shade() -> Type {
+    Type::Record(
         vec![
-            TypeField {
-                name: "width".to_owned(),
-                of: named("Num"),
-                default: Some(number(1.0)),
-            },
-            TypeField {
-                name: "color".to_owned(),
-                of: named("Color"),
-                default: None,
-            },
+            part("x", number(0.0)),
+            part("y", number(0.0)),
+            part("blur", number(0.0)),
+            part("spread", number(0.0)),
+            whole("color", named("Color")),
         ],
         None,
     )
@@ -120,14 +127,22 @@ fn no_edge() -> Expr {
 }
 
 fn sides() -> Type {
-    Type::Record(vec![side("x"), side("y")], None)
+    Type::Record(vec![part("x", number(0.0)), part("y", number(0.0))], None)
 }
 
-fn side(name: &str) -> TypeField {
+fn part(name: &str, default: Expr) -> TypeField {
     TypeField {
         name: name.to_owned(),
         of: named("Num"),
-        default: Some(number(0.0)),
+        default: Some(default),
+    }
+}
+
+fn whole(name: &str, of: Type) -> TypeField {
+    TypeField {
+        name: name.to_owned(),
+        of,
+        default: None,
     }
 }
 

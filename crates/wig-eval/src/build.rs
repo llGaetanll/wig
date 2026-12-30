@@ -9,6 +9,7 @@ use wig_tree::Direction;
 use wig_tree::Element;
 use wig_tree::Node;
 use wig_tree::Padding;
+use wig_tree::Shadow;
 use wig_tree::Size;
 use wig_tree::Style;
 use wig_tree::Text;
@@ -59,6 +60,7 @@ pub fn element(
             ("box" | "row" | "col", "align") => style.align = align(value, span)?,
             ("box" | "row" | "col", "justify") => style.justify = justify(value, span)?,
             ("box" | "row" | "col", "border") => style.border = border(value, span)?,
+            ("box" | "row" | "col", "shadow") => style.shadow = shadows(value, span)?,
             ("box" | "row" | "col", "radius") => style.border_radius = number(value, span)?,
             ("box" | "row" | "col", "background") => {
                 style.background = Some(colour(value, span)?);
@@ -208,6 +210,49 @@ fn border(value: Value, span: Span) -> Result<Border, Error> {
     Ok(border)
 }
 
+fn shadows(value: Value, span: Span) -> Result<Vec<Shadow>, Error> {
+    let Value::List(items) = value else {
+        return Err(Error::WrongType {
+            span,
+            wanted: "a list of shadows",
+            found: value.name(),
+        });
+    };
+
+    items.into_iter().map(|item| shadow(item, span)).collect()
+}
+
+fn shadow(value: Value, span: Span) -> Result<Shadow, Error> {
+    let Value::Record(fields) = value else {
+        return Err(Error::WrongType {
+            span,
+            wanted: "a shadow",
+            found: value.name(),
+        });
+    };
+
+    let mut shadow = Shadow::default();
+
+    for (field, value) in fields {
+        match field.as_str() {
+            "x" => shadow.x = number(value, span)?,
+            "y" => shadow.y = number(value, span)?,
+            "blur" => shadow.blur = number(value, span)?,
+            "spread" => shadow.spread = number(value, span)?,
+            "color" => shadow.color = colour(value, span)?,
+            field => {
+                return Err(Error::UnknownField {
+                    span,
+                    element: "a shadow",
+                    field: field.to_owned(),
+                });
+            }
+        }
+    }
+
+    Ok(shadow)
+}
+
 fn padding(value: Value, span: Span) -> Result<Padding, Error> {
     let Value::Record(fields) = value else {
         return Err(Error::WrongType {
@@ -285,6 +330,7 @@ mod tests {
                     .map(|field| (field.name.clone(), sample(&field.of)))
                     .collect(),
             ),
+            Type::List(of) => Value::List(vec![sample(of)]),
             of => panic!("nothing samples {of}"),
         }
     }

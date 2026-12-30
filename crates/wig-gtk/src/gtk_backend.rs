@@ -24,8 +24,13 @@ use wig_tree::Border;
 use wig_tree::Content;
 use wig_tree::Paragraph;
 use wig_tree::Placed;
+use wig_tree::Shadow;
 
 const MARGIN: i32 = 16;
+
+// GTK 3 blurs twice as far as CSS says a radius should, and paints the first
+// shadow at the bottom rather than on top.
+const GTK_BLUR: f64 = 0.5;
 
 static WINDOWS: AtomicUsize = AtomicUsize::new(0);
 
@@ -193,9 +198,30 @@ fn push_rules(class: &str, node: &Placed, css: &mut String) {
         );
     }
 
+    if !node.shadow.is_empty() {
+        let written: Vec<String> = node.shadow.iter().rev().map(shadow_rule).collect();
+        let _ = write!(css, " box-shadow: {};", written.join(", "));
+    }
+
     if node.border_radius > 0.0 {
         let _ = write!(css, " border-radius: {}px;", node.border_radius);
     }
 
     let _ = writeln!(css, " }}");
+}
+
+fn shadow_rule(shadow: &Shadow) -> String {
+    let c = shadow.color;
+
+    format!(
+        "{}px {}px {}px {}px rgba({}, {}, {}, {})",
+        shadow.x,
+        shadow.y,
+        shadow.blur * GTK_BLUR,
+        shadow.spread,
+        c.r,
+        c.g,
+        c.b,
+        c.a
+    )
 }

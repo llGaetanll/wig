@@ -12,13 +12,13 @@ pub fn to_svg(root: &Placed) -> String {
         out,
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">"#
     );
-    push(root, &mut out, 1);
+    push(root, &mut out, 1, &mut 0);
     out.push_str("</svg>\n");
 
     out
 }
 
-fn push(node: &Placed, out: &mut String, depth: usize) {
+fn push(node: &Placed, out: &mut String, depth: usize, next: &mut usize) {
     let pad = "  ".repeat(depth);
     let opacity = if node.opacity < 1.0 {
         format!(r#" opacity="{}""#, node.opacity)
@@ -32,6 +32,8 @@ fn push(node: &Placed, out: &mut String, depth: usize) {
         node.x,
         node.y
     );
+
+    push_shadows(node, out, &pad, next);
 
     if let Some(background) = visible(node.background) {
         let _ = writeln!(
@@ -58,7 +60,7 @@ fn push(node: &Placed, out: &mut String, depth: usize) {
     match &node.content {
         Content::Children(children) => {
             for child in children {
-                push(child, out, depth + 1);
+                push(child, out, depth + 1, next);
             }
         }
         Content::Text(paragraph) => {
@@ -79,6 +81,66 @@ fn push(node: &Placed, out: &mut String, depth: usize) {
     }
 
     let _ = writeln!(out, "{pad}</g>");
+}
+
+fn push_shadows(node: &Placed, out: &mut String, pad: &str, next: &mut usize) {
+    if node.shadow.is_empty() {
+        return;
+    }
+
+    let id = *next;
+    *next += 1;
+
+    let (width, height) = (f64::from(node.width), f64::from(node.height));
+    let reach = node
+        .shadow
+        .iter()
+        .map(|shadow| {
+            shadow.x.abs().max(shadow.y.abs()) + shadow.spread.max(0.0) + 2.0 * shadow.blur
+        })
+        .fold(0.0, f64::max)
+        .ceil();
+    let (across, along) = (width + 2.0 * reach, height + 2.0 * reach);
+
+    let _ = writeln!(
+        out,
+        r#"{pad}  <clipPath id="outside-{id}"><path clip-rule="evenodd" d="M-{reach} -{reach}h{across}v{along}h-{across}z {}"/></clipPath>"#,
+        outline(node, 0.0, node.border_radius)
+    );
+    let _ = writeln!(out, r#"{pad}  <g clip-path="url(#outside-{id})">"#);
+
+    for (at, shadow) in node.shadow.iter().enumerate().rev() {
+        let spread = shadow.spread;
+        let radius = match node.border_radius > 0.0 {
+            true => (node.border_radius + spread).max(0.0),
+            false => 0.0,
+        };
+        let filter = match shadow.blur > 0.0 {
+            true => {
+                let _ = writeln!(
+                    out,
+                    r#"{pad}    <filter id="blur-{id}-{at}" filterUnits="userSpaceOnUse" x="-{reach}" y="-{reach}" width="{across}" height="{along}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="{}"/></filter>"#,
+                    shadow.blur / 2.0
+                );
+
+                format!(r#" filter="url(#blur-{id}-{at})""#)
+            }
+            false => String::new(),
+        };
+
+        let _ = writeln!(
+            out,
+            r#"{pad}    <rect x="{}" y="{}" width="{}" height="{}" rx="{radius}" fill="{}" fill-opacity="{}"{filter}/>"#,
+            shadow.x - spread,
+            shadow.y - spread,
+            (width + 2.0 * spread).max(0.0),
+            (height + 2.0 * spread).max(0.0),
+            rgb(shadow.color),
+            shadow.color.a
+        );
+    }
+
+    let _ = writeln!(out, "{pad}  </g>");
 }
 
 fn ring(node: &Placed) -> String {
@@ -132,6 +194,7 @@ mod tests {
     use wig_tree::Line;
     use wig_tree::Paragraph;
     use wig_tree::Placed;
+    use wig_tree::Shadow;
 
     fn placed(id: &str, background: Color, content: Content) -> Placed {
         Placed {
@@ -142,6 +205,7 @@ mod tests {
             height: 20,
             border: Border::default(),
             border_radius: 4.0,
+            shadow: Vec::new(),
             background: Some(background),
             opacity: 1.0,
             content,
@@ -218,5 +282,30 @@ mod tests {
 
         assert!(svg.contains("M4 0h32a4 4 0 0 1 4 4v12"));
         assert!(svg.contains("M4 1h32a3 3 0 0 1 3 3v12"));
+    }
+
+    #[test]
+    fn the_first_shadow_is_painted_over_the_others_and_none_under_the_box() {
+        let shade = |y, blur| Shadow {
+            y,
+            blur,
+            color: Color::rgb(0, 0, 0),
+            ..Shadow::default()
+        };
+        let tree = Placed {
+            shadow: vec![shade(1.0, 0.0), shade(2.0, 6.0)],
+            ..placed(
+                "root",
+                Color::rgb(255, 255, 255),
+                Content::Children(Vec::new()),
+            )
+        };
+        let svg = to_svg(&tree);
+        let first = svg.find(r#"y="1""#).expect("the first shadow is drawn");
+        let second = svg.find(r#"y="2""#).expect("the second shadow is drawn");
+
+        assert!(second < first);
+        assert!(svg.contains(r#"stdDeviation="3""#));
+        assert!(svg.contains(r#"clip-path="url(#outside-0)""#));
     }
 }

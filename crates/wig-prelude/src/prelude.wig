@@ -61,6 +61,14 @@ impl Num for Num where
     let neg a = intrinsic::negate a
 end
 
+pub type Shadow = {
+    x : Num = 0,
+    y : Num = 0,
+    blur : Num = 0,
+    spread : Num = 0,
+    color : Color
+}
+
 pub let auto = intrinsic::auto
 
 pub let px n = intrinsic::px n
