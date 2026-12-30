@@ -45,7 +45,14 @@ pub fn analyse(sources: &[Source]) -> Result<(Program, Analysis), Error> {
         modules.push(Module::new(source.module.clone(), items));
     }
 
-    let resolver = Resolver::new(&modules);
+    let resolver = Resolver::new(&modules).map_err(|(home, err)| {
+        let path = all
+            .iter()
+            .find(|source| source.module == home)
+            .map_or(PRELUDE_PATH, |source| source.path.as_str());
+
+        Error::from(err).within(path)
+    })?;
     let mut uses = BTreeMap::new();
     let mut definitions = HashMap::new();
     let mut classes = Vec::new();

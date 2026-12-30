@@ -47,10 +47,11 @@ tabs = false
 width = 79
 ```
 
-**A signature is one line**, however long it gets. One of the library's
-signatures is wider than the width because of it. A type broken across lines
+**A signature is one line**, however long it gets. Some of the library's
+signatures are wider than the width because of it. A type broken across lines
 reads worse than a long one, and the real answer to a long signature is a type
-alias, which the language does not have yet.
+alias. An alias of a record that does not fit is written one field per line,
+as a record is.
 
 **A record is one line, or one field per line.** Nothing in between. The
 fields indent one level from the line that opened the record, and the closing

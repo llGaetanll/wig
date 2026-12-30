@@ -1,5 +1,6 @@
 pub mod cycle;
 pub mod error;
+pub mod expansion;
 pub mod module;
 pub mod naming;
 pub mod reference;
@@ -9,6 +10,7 @@ pub mod target;
 
 pub use crate::cycle::cycle;
 pub use crate::error::Error;
+pub use crate::expansion::Expansion;
 pub use crate::module::Module;
 pub use crate::module::ROOT;
 pub use crate::module::qualify;

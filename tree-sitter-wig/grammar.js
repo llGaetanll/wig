@@ -19,13 +19,28 @@ module.exports = grammar({
     source_file: ($) => repeat($._declaration),
 
     _declaration: ($) =>
-      choice($.signature, $.equation, $.class_declaration, $.impl_declaration),
+      choice(
+        $.signature,
+        $.equation,
+        $.type_declaration,
+        $.class_declaration,
+        $.impl_declaration,
+      ),
 
     signature: ($) =>
       seq(
         field("name", $.identifier),
         ":",
         optional(field("context", $.context)),
+        field("type", $._type),
+      ),
+
+    type_declaration: ($) =>
+      seq(
+        optional($.visibility),
+        "type",
+        field("name", $.type_identifier),
+        "=",
         field("type", $._type),
       ),
 
@@ -87,6 +102,7 @@ module.exports = grammar({
     _type: ($) =>
       choice(
         $.type_identifier,
+        alias($.class_path, $.type_path),
         $.type_variable,
         $.function_type,
         $.list_type,

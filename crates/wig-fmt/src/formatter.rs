@@ -2,10 +2,12 @@ use crate::entry::Entry;
 use crate::error::Error;
 use crate::room::Room;
 use crate::settings::Settings;
+use wig_ast::Alias;
 use wig_ast::Definition;
 use wig_ast::Expr;
 use wig_ast::Kind;
 use wig_ast::Level;
+use wig_ast::Type;
 use wig_ast::context;
 use wig_ast::level;
 use wig_ast::pattern;
@@ -146,6 +148,7 @@ impl Formatter {
 
         match entry {
             Entry::Definition(definition) => self.definition(definition, depth),
+            Entry::Alias(alias) => self.alias(alias, depth),
             Entry::Method(method) => vec![format!("{pad}{} : {}", method.name, method.signature)],
             Entry::Class(class) => {
                 let public = if class.public { "pub " } else { "" };
@@ -186,6 +189,29 @@ impl Formatter {
                 out
             }
         }
+    }
+
+    fn alias(&self, alias: &Alias, depth: usize) -> Vec<String> {
+        let public = if alias.public { "pub " } else { "" };
+        let opening = format!("{public}type {} =", alias.name);
+        let whole = format!("{opening} {}", alias.of);
+
+        let fields = match &alias.of {
+            Type::Record(fields, None) if !self.settings.fits(Room::at(depth), &whole) => fields,
+            _ => return vec![format!("{}{whole}", self.settings.pad(depth))],
+        };
+
+        let written = fields
+            .iter()
+            .map(|field| match &field.default {
+                Some(default) => vec![format!("{} : {} = {default}", field.name, field.of)],
+                None => vec![format!("{} : {}", field.name, field.of)],
+            })
+            .collect();
+        let mut out = self.wrapped("{", "}", written, depth);
+        out[0] = format!("{}{opening} {}", self.settings.pad(depth), out[0]);
+
+        out
     }
 
     fn definition(&self, definition: &Definition, depth: usize) -> Vec<String> {
@@ -469,6 +495,17 @@ mod tests {
 
         assert_eq!(format(source), expected);
         assert_eq!(format(expected), expected);
+    }
+
+    #[test]
+    fn an_alias_is_one_line_or_one_field_per_line() {
+        let short = "pub type Look = { fill : Color, ink : theme::Ink = theme::ink }\n";
+        let long = "type Look = { fill : Color, ink : Color, line : Color, halo : Color, radius : Num = 8 }\n";
+        let broken = "type Look = {\n    fill : Color,\n    ink : Color,\n    line : Color,\n    halo : Color,\n    radius : Num = 8\n}\n";
+
+        assert_eq!(format(short), short);
+        assert_eq!(format(long), broken);
+        assert_eq!(format(broken), broken);
     }
 
     #[test]

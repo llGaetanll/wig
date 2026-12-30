@@ -70,6 +70,19 @@ pub enum Error {
         method: String,
         var: String,
     },
+    AliasVar {
+        span: Span,
+        name: String,
+        var: String,
+    },
+    AliasCycle {
+        span: Span,
+        name: String,
+    },
+    UnknownType {
+        span: Span,
+        name: String,
+    },
 }
 
 impl Error {
@@ -88,7 +101,10 @@ impl Error {
             | Self::Missing { span, .. }
             | Self::Head { span, .. }
             | Self::ConstraintVar { span, .. }
-            | Self::MethodVar { span, .. } => Some(*span),
+            | Self::MethodVar { span, .. }
+            | Self::AliasVar { span, .. }
+            | Self::AliasCycle { span, .. }
+            | Self::UnknownType { span, .. } => Some(*span),
             Self::Cycle { .. } => None,
         }
     }
@@ -143,6 +159,14 @@ impl Display for Error {
                     "{span}: {var} is constrained but the type never mentions it"
                 )
             }
+            Self::AliasVar { span, name, var } => write!(
+                f,
+                "{span}: {name} is a name for one type, so it cannot leave {var} open"
+            ),
+            Self::AliasCycle { span, name } => {
+                write!(f, "{span}: {name} is a name for itself")
+            }
+            Self::UnknownType { span, name } => write!(f, "{span}: no type is called {name}"),
             Self::MethodVar { span, method, var } => {
                 write!(f, "{span}: the type of {method} must mention {var}")
             }

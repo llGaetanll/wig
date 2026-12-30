@@ -13,10 +13,6 @@ pub enum Error {
         wanted: String,
         found: String,
     },
-    UnknownType {
-        span: Span,
-        name: String,
-    },
     Unknown {
         span: Span,
         name: String,
@@ -66,7 +62,6 @@ impl Error {
     pub fn span(&self) -> Span {
         match self {
             Self::Mismatch { span, .. }
-            | Self::UnknownType { span, .. }
             | Self::Unknown { span, .. }
             | Self::ExtraField { span, .. }
             | Self::MissingArgument { span, .. }
@@ -89,7 +84,6 @@ impl Display for Error {
                 wanted,
                 found,
             } => write!(f, "{span}: wanted {wanted}, found {found}"),
-            Self::UnknownType { span, name } => write!(f, "{span}: no type is called {name}"),
             Self::Unknown { span, name } => write!(f, "{span}: nothing is called {name}"),
             Self::ExtraField { span, field } => {
                 write!(f, "{span}: nothing here declares a field {field}")

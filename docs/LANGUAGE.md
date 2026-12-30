@@ -139,7 +139,8 @@ so `eq 2` is a function asking whether its argument is 2.
 
 Present: records, field access, lists, arithmetic, booleans, comparisons,
 conditionals, application, partial application, defaults, type inference with
-row-polymorphic records, type variables in signatures, modules, classes.
+row-polymorphic records, type variables in signatures, type aliases, modules,
+classes.
 Absent: local bindings, state, effects, pattern matching, an import statement,
 lambdas, tuples, optional fields, `Option`, named types, and any way to pipe.
 
@@ -230,6 +231,30 @@ column of the expression whose type did not fit, and the file it is in.
 `[]` is a list of something, `[a]`, and what it holds is settled by where it
 is used. There is no way to annotate an expression.
 
+### Aliases
+
+`type` gives a type a name:
+
+```wig
+pub type Look = { fill : Color, ink : Color, radius : Num = 8 }
+
+button : { id : Str, look : Look = primary } -> Node
+```
+
+An alias is a name and nothing more. `Look` and the record it stands for are the
+same type, so any record with those fields is a `Look`, and an error or a hover
+shows the record. An impl for an alias is an impl for what it stands for, which
+means an alias of a record still cannot have one.
+
+It is how a record's defaults are written once. A default belongs to the module
+the alias is in, as one in a signature does, so it can name something private
+there. An alias is reached like anything else, `ui::Look`, and only when it says
+`pub`.
+
+An alias takes no parameters, so it cannot mention a type variable, and it cannot
+be a name for itself. The names of the built-in types are taken. One record
+cannot yet include the fields of another.
+
 ## Modules
 
 Every file in a project's `src/` is a module, named by its path:
@@ -252,7 +277,7 @@ why the path has a separator of its own. `.` reaches into a value and `::`
 into a namespace, so `ui::theme.paper` is the field `paper` of the value
 `ui::theme`. Keeping modules out of the values also keeps them out of the
 checker, and leaves a module free to hold what a record cannot, like the
-types it will one day name.
+types it names.
 
 A definition is private to its module unless its equation says `pub`:
 
@@ -367,7 +392,5 @@ copy for every size of list.
 `components/` is the library, written in wig. It is thin, and each thing it
 cannot do is a language feature:
 
-- **Type aliases.** A record type is written out at every signature that
-  takes one.
 - **Passing the rest on.** A component that wraps `box` names each attribute
   it lets through, since a record cannot be spread into another.

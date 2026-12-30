@@ -32,17 +32,6 @@ use crate::ty::Ty;
 use crate::typed::Typed;
 use crate::wanted::Wanted;
 
-const BASES: [&str; 8] = [
-    "Num",
-    "Bool",
-    "Str",
-    "Color",
-    "Node",
-    "Size",
-    "Direction",
-    "Align",
-];
-
 pub const ENTRY: &str = "main";
 
 pub struct Checker<'a> {
@@ -102,7 +91,6 @@ impl<'a> Checker<'a> {
             let definition = &definitions[name];
 
             if let Some(signature) = &definition.signature {
-                known(signature, definition.span).map_err(|err| (name.clone(), err))?;
                 let mut lowering = Lowering::default();
                 let declared = self.lower(signature, &mut lowering);
                 let mut scheme = self.solver.generalize(&declared);
@@ -228,7 +216,6 @@ impl<'a> Checker<'a> {
     fn register_classes(&mut self) -> Result<(), (String, Error)> {
         for class in self.classes {
             for method in &class.methods {
-                known(&method.signature, method.span).map_err(|err| (method.name.clone(), err))?;
                 let mut lowering = Lowering::default();
                 let ty = self.lower(&method.signature, &mut lowering);
                 let mut scheme = self.solver.generalize(&ty);
@@ -249,7 +236,6 @@ impl<'a> Checker<'a> {
         for given in self.impls {
             let found = key(&given.head).unwrap_or_default();
             let owner = instance_name(&given.class, &found);
-            known(&given.head, given.site).map_err(|err| (owner.clone(), err))?;
 
             let context = given
                 .context
@@ -960,24 +946,6 @@ fn frame(constraints: &[wig_ast::Constraint], lowering: &Lowering) -> Frame {
     }
 
     out
-}
-
-fn known(of: &Type, span: Span) -> Result<(), Error> {
-    match of {
-        Type::Name(name) if BASES.contains(&name.as_str()) => Ok(()),
-        Type::Name(name) => Err(Error::UnknownType {
-            span,
-            name: name.clone(),
-        }),
-        Type::Var(_) => Ok(()),
-        Type::List(of) => known(of, span),
-        Type::Function(from, to) => {
-            known(from, span)?;
-
-            known(to, span)
-        }
-        Type::Record(fields, _) => fields.iter().try_for_each(|field| known(&field.of, span)),
-    }
 }
 
 fn spine<'a>(expr: &'a Expr, arguments: &mut Vec<&'a Expr>) -> &'a Expr {

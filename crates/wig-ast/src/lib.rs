@@ -1,3 +1,4 @@
+pub mod alias;
 pub mod class;
 pub mod constraint;
 pub mod definition;
@@ -13,6 +14,7 @@ pub mod printing;
 pub mod r#type;
 pub mod type_field;
 
+pub use crate::alias::Alias;
 pub use crate::class::Class;
 pub use crate::constraint::Constraint;
 pub use crate::constraint::context;

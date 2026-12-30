@@ -1,4 +1,5 @@
 use crate::error::Error;
+use wig_ast::Alias;
 use wig_ast::Class;
 use wig_ast::Constraint;
 use wig_ast::Definition;
@@ -36,6 +37,7 @@ impl Parser {
             let public = self.eat(&Token::Pub);
 
             let item = match self.peek() {
+                Some(Token::Type) => Item::Alias(self.alias(span, public)?),
                 Some(Token::Class) => Item::Class(self.class(span, public)?),
                 Some(Token::Impl) if public => return Err(Error::PublicImpl { span }),
                 Some(Token::Impl) => Item::Impl(self.implementation(span)?),
@@ -115,10 +117,26 @@ impl Parser {
         })
     }
 
+    fn alias(&mut self, span: Span, public: bool) -> Result<Alias, Error> {
+        self.expect(&Token::Type)?;
+        let site = self.span();
+        let name = self.type_name("a type's name, which starts with a capital")?;
+        self.expect(&Token::Equals)?;
+        let of = self.type_expression()?;
+
+        Ok(Alias {
+            name,
+            site,
+            public,
+            of,
+            span: span.to(self.ended()),
+        })
+    }
+
     fn class(&mut self, span: Span, public: bool) -> Result<Class, Error> {
         self.expect(&Token::Class)?;
         let site = self.span();
-        let name = self.type_name()?;
+        let name = self.type_name("a class")?;
         let var = self.name()?;
         self.expect(&Token::Where)?;
 
@@ -165,7 +183,7 @@ impl Parser {
         self.expect(&Token::Impl)?;
         let context = self.context()?;
         let site = self.span();
-        let class = self.class_path()?;
+        let class = self.type_path("a class")?;
         self.expect(&Token::For)?;
         let head = self.type_expression()?;
         self.expect(&Token::Where)?;
@@ -250,7 +268,7 @@ impl Parser {
 
     fn constraint(&mut self) -> Result<Constraint, Error> {
         let span = self.span();
-        let class = self.class_path()?;
+        let class = self.type_path("a class")?;
         let var = self.name()?;
 
         Ok(Constraint {
@@ -260,7 +278,7 @@ impl Parser {
         })
     }
 
-    fn class_path(&mut self) -> Result<String, Error> {
+    fn type_path(&mut self, wanted: &str) -> Result<String, Error> {
         let mut path = String::new();
 
         while matches!(self.peek(), Some(Token::Identifier(_))) {
@@ -269,19 +287,19 @@ impl Parser {
             path.push_str("::");
         }
 
-        path.push_str(&self.type_name()?);
+        path.push_str(&self.type_name(wanted)?);
 
         Ok(path)
     }
 
-    fn type_name(&mut self) -> Result<String, Error> {
+    fn type_name(&mut self, wanted: &str) -> Result<String, Error> {
         let span = self.span();
 
-        match self.take("a class")? {
+        match self.take(wanted)? {
             Token::TypeIdentifier(name) => Ok(name),
             found => Err(Error::Unexpected {
                 span,
-                wanted: "a class".into(),
+                wanted: wanted.into(),
                 found: found.to_string(),
             }),
         }
@@ -318,6 +336,9 @@ impl Parser {
                 Ok(inner)
             }
             Some(Token::OpenBrace) => self.record_type(),
+            Some(Token::Identifier(_)) if self.look(1) == Some(&Token::DoubleColon) => {
+                Ok(Type::Name(self.type_path("a type")?))
+            }
             _ => match self.take("a type")? {
                 Token::TypeIdentifier(name) => Ok(Type::Name(name)),
                 Token::Identifier(name) => Ok(Type::Var(name)),

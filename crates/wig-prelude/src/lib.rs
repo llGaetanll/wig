@@ -1,8 +1,10 @@
 pub mod intrinsic;
+pub mod types;
 
 pub use crate::intrinsic::INTRINSIC;
 pub use crate::intrinsic::INTRINSICS;
 pub use crate::intrinsic::intrinsic;
+pub use crate::types::TYPES;
 
 pub const MODULE: &str = "prelude";
 

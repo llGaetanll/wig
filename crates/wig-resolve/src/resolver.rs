@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::collections::HashMap;
 use std::collections::HashSet;
 
+use wig_ast::Alias;
 use wig_ast::Class;
 use wig_ast::Constraint;
 use wig_ast::Definition;
@@ -16,8 +17,10 @@ use wig_lex::Span;
 use wig_prelude::INTRINSIC;
 use wig_prelude::INTRINSICS;
 use wig_prelude::MODULE as PRELUDE;
+use wig_prelude::TYPES;
 
 use crate::error::Error;
+use crate::expansion::Expansion;
 use crate::module::Module;
 use crate::module::qualify;
 use crate::naming::fallback;
@@ -30,6 +33,8 @@ use crate::target::Target;
 pub struct Resolver {
     public: HashMap<String, bool>,
     classes: HashMap<String, (String, Class)>,
+    aliases: HashMap<String, (String, Alias)>,
+    expansions: HashMap<String, Expansion>,
     modules: HashSet<String>,
 }
 
@@ -38,6 +43,11 @@ struct Scope<'a> {
     locals: Vec<(String, Span)>,
     uses: BTreeSet<String>,
     references: Vec<Reference>,
+    within: Span,
+    alias: Option<Alias>,
+    expanding: Vec<String>,
+    path: Vec<String>,
+    defaults: Vec<Definition>,
 }
 
 impl<'a> Scope<'a> {
@@ -47,20 +57,32 @@ impl<'a> Scope<'a> {
             locals: Vec::new(),
             uses: BTreeSet::new(),
             references: Vec::new(),
+            within: Span::default(),
+            alias: None,
+            expanding: Vec::new(),
+            path: Vec::new(),
+            defaults: Vec::new(),
         }
     }
 }
 
 impl Resolver {
-    pub fn new(modules: &[Module]) -> Self {
+    pub fn new(modules: &[Module]) -> Result<Self, (String, Error)> {
         let mut public = HashMap::new();
         let mut classes = HashMap::new();
+        let mut aliases = HashMap::new();
 
         for module in modules {
             for item in &module.items {
                 match item {
                     Item::Definition(definition) => {
                         public.insert(qualify(&module.name, &definition.name), definition.public);
+                    }
+                    Item::Alias(alias) => {
+                        aliases.insert(
+                            qualify(&module.name, &alias.name),
+                            (module.name.clone(), alias.clone()),
+                        );
                     }
                     Item::Class(class) => {
                         for method in &class.methods {
@@ -77,11 +99,66 @@ impl Resolver {
             }
         }
 
-        Self {
+        let mut resolver = Self {
             public,
             classes,
+            aliases,
+            expansions: HashMap::new(),
             modules: modules.iter().map(|module| module.name.clone()).collect(),
+        };
+
+        for module in modules {
+            for item in &module.items {
+                let Item::Alias(alias) = item else {
+                    continue;
+                };
+
+                let path = qualify(&module.name, &alias.name);
+                let expansion = resolver.expand(&path, &[])?;
+                resolver.expansions.insert(path, expansion);
+            }
         }
+
+        Ok(resolver)
+    }
+
+    fn expand(&self, path: &str, expanding: &[String]) -> Result<Expansion, (String, Error)> {
+        if let Some(found) = self.expansions.get(path) {
+            return Ok(found.clone());
+        }
+
+        let (home, alias) = &self.aliases[path];
+        let refused = |err| (home.clone(), err);
+
+        if expanding.iter().any(|started| started == path) {
+            return Err(refused(Error::AliasCycle {
+                span: alias.site,
+                name: alias.name.clone(),
+            }));
+        }
+
+        if let Some(var) = open(&alias.of) {
+            return Err(refused(Error::AliasVar {
+                span: alias.site,
+                name: alias.name.clone(),
+                var,
+            }));
+        }
+
+        let mut scope = Scope::new(home);
+        scope.alias = Some(alias.clone());
+        scope.path.push(alias.name.clone());
+        scope.expanding = expanding.to_vec();
+        scope.expanding.push(path.to_owned());
+
+        let of = self.typed(&alias.of, &mut scope)?;
+
+        Ok(Expansion {
+            of,
+            defaults: scope.defaults,
+            uses: scope.uses,
+            references: scope.references,
+        })
     }
 
     pub fn module(&self, module: &Module) -> Result<Resolved, Error> {
@@ -93,6 +170,8 @@ impl Resolver {
         let mut impls = Vec::new();
 
         for item in &module.items {
+            scope.within = item.span();
+
             match item {
                 Item::Definition(definition) => {
                     self.claim(&definition.name, definition.span, &mut values, module)?;
@@ -108,6 +187,22 @@ impl Resolver {
                         constraints,
                         &mut scope,
                     )?);
+                }
+                Item::Alias(alias) => {
+                    if TYPES.contains(&alias.name.as_str()) {
+                        return Err(Error::Prelude {
+                            span: alias.site,
+                            name: alias.name.clone(),
+                        });
+                    }
+
+                    self.claim(&alias.name, alias.site, &mut types, module)?;
+                    public_in_root(alias.public, &alias.name, alias.span, module)?;
+
+                    let found = &self.expansions[&qualify(&module.name, &alias.name)];
+                    definitions.extend(found.defaults.iter().cloned());
+                    scope.uses.extend(found.uses.iter().cloned());
+                    scope.references.extend(found.references.iter().cloned());
                 }
                 Item::Class(class) => {
                     self.claim(&class.name, class.span, &mut types, module)?;
@@ -310,14 +405,16 @@ impl Resolver {
             target: Target::Definition(qualified.clone()),
         });
 
-        let (Some(found), true) = (key(&given.head), head_shape(&given.head)) else {
+        let head = self.signature(&given.head, scope)?;
+
+        let (Some(found), true) = (key(&head), head_shape(&head)) else {
             return Err(Error::Head {
                 span: given.site,
-                head: given.head.to_string(),
+                head: head.to_string(),
             });
         };
 
-        let bound = vars(&given.head);
+        let bound = vars(&head);
         let context = self.constraints(&given.context, scope)?;
 
         for constraint in &context {
@@ -351,7 +448,7 @@ impl Resolver {
             }
 
             let signature = self.signature(&declared.signature, &mut home_scope)?;
-            let signature = substitute(&signature, &class.var, &given.head);
+            let signature = substitute(&signature, &class.var, &head);
             let name = implementation(&qualify(home, &method.name), &found);
 
             methods.push(self.definition(method, name, Some(signature), context.clone(), scope)?);
@@ -376,7 +473,7 @@ impl Resolver {
             context,
             class: qualified,
             site: given.site,
-            head: given.head.clone(),
+            head,
             methods: Vec::new(),
             span: given.span,
         };
@@ -450,33 +547,110 @@ impl Resolver {
     }
 
     fn signature(&self, of: &Type, scope: &mut Scope) -> Result<Type, Error> {
+        self.typed(of, scope).map_err(|(_, err)| err)
+    }
+
+    fn typed(&self, of: &Type, scope: &mut Scope) -> Result<Type, (String, Error)> {
         Ok(match of {
-            Type::Name(_) | Type::Var(_) => of.clone(),
-            Type::List(of) => Type::List(Box::new(self.signature(of, scope)?)),
+            Type::Var(_) => of.clone(),
+            Type::Name(name) => {
+                let found = self
+                    .alias(name, scope)
+                    .map_err(|err| (scope.module.to_owned(), err))?;
+
+                match found {
+                    Some(path) => self.expand(&path, &scope.expanding)?.of,
+                    None => of.clone(),
+                }
+            }
+            Type::List(of) => Type::List(Box::new(self.typed(of, scope)?)),
             Type::Function(from, to) => Type::Function(
-                Box::new(self.signature(from, scope)?),
-                Box::new(self.signature(to, scope)?),
+                Box::new(self.typed(from, scope)?),
+                Box::new(self.typed(to, scope)?),
             ),
             Type::Record(fields, rest) => {
                 let mut out = Vec::with_capacity(fields.len());
 
                 for field in fields {
                     let mut field = field.clone();
-                    field.of = self.signature(&field.of, scope)?;
+                    scope.path.push(field.name.clone());
+                    field.of = self.typed(&field.of, scope)?;
 
                     if let Some(default) = &field.default {
                         let locals = std::mem::take(&mut scope.locals);
                         let resolved = self.expr(default, scope);
                         scope.locals = locals;
-                        field.default = Some(resolved?);
+
+                        let resolved = resolved.map_err(|err| (scope.module.to_owned(), err))?;
+                        field.default = Some(hoisted(resolved, &field.of, scope));
                     }
 
+                    scope.path.pop();
                     out.push(field);
                 }
 
                 Type::Record(out, rest.clone())
             }
         })
+    }
+
+    fn alias(&self, name: &str, scope: &mut Scope) -> Result<Option<String>, Error> {
+        let span = scope
+            .alias
+            .as_ref()
+            .map_or(scope.within, |alias| alias.span);
+
+        let Some((module, last)) = name.rsplit_once("::") else {
+            let own = qualify(scope.module, name);
+            let prelude = qualify(PRELUDE, name);
+
+            if self.aliases.contains_key(&own) {
+                return Ok(Some(own));
+            }
+
+            if let Some((_, alias)) = self.aliases.get(&prelude)
+                && alias.public
+            {
+                return Ok(Some(prelude));
+            }
+
+            return match TYPES.contains(&name) {
+                true => Ok(None),
+                false => Err(Error::UnknownType {
+                    span,
+                    name: name.to_owned(),
+                }),
+            };
+        };
+
+        if !self.modules.contains(module) || module.is_empty() {
+            return Err(Error::NoModule {
+                span,
+                module: module.to_owned(),
+            });
+        }
+
+        let Some((_, alias)) = self.aliases.get(name) else {
+            return Err(Error::Undefined {
+                span,
+                module: module.to_owned(),
+                name: last.to_owned(),
+            });
+        };
+
+        if module != scope.module {
+            if !alias.public {
+                return Err(Error::Private {
+                    span,
+                    module: module.to_owned(),
+                    name: last.to_owned(),
+                });
+            }
+
+            scope.uses.insert(module.to_owned());
+        }
+
+        Ok(Some(name.to_owned()))
     }
 
     fn expr(&self, expr: &Expr, scope: &mut Scope) -> Result<Expr, Error> {
@@ -623,6 +797,55 @@ impl Resolver {
             span,
             name: name.to_owned(),
         })
+    }
+}
+
+fn hoisted(default: Expr, of: &Type, scope: &mut Scope) -> Expr {
+    let Some(alias) = &scope.alias else {
+        return default;
+    };
+
+    let literal = matches!(
+        default.kind,
+        Kind::Number(_) | Kind::Bool(_) | Kind::Text(_) | Kind::Colour(_)
+    );
+    let mut name = qualify(scope.module, &scope.path.join("."));
+
+    while scope.defaults.iter().any(|other| other.name == name) {
+        name.push('\'');
+    }
+
+    let kind = match literal {
+        true => default.kind.clone(),
+        false => Kind::Name(name.clone()),
+    };
+
+    scope.defaults.push(Definition {
+        name,
+        site: default.span,
+        public: false,
+        constraints: Vec::new(),
+        signature: Some(of.clone()),
+        parameters: Vec::new(),
+        body: default,
+        span: alias.span,
+    });
+
+    Expr {
+        kind,
+        span: Span::default(),
+    }
+}
+
+fn open(of: &Type) -> Option<String> {
+    match of {
+        Type::Name(_) => None,
+        Type::Var(name) => Some(name.clone()),
+        Type::List(of) => open(of),
+        Type::Function(from, to) => open(from).or_else(|| open(to)),
+        Type::Record(fields, rest) => rest
+            .clone()
+            .or_else(|| fields.iter().find_map(|field| open(&field.of))),
     }
 }
 

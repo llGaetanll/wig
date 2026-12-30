@@ -35,6 +35,12 @@
 (class_declaration
   name: (type_identifier) @type.definition)
 
+(type_declaration
+  name: (type_identifier) @type.definition)
+
+(type_path
+  module: (identifier) @module)
+
 (class_path
   module: (identifier) @module)
 
@@ -59,6 +65,7 @@
 [
   "let"
   "class"
+  "type"
   "impl"
   "for"
   "where"

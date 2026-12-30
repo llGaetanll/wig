@@ -6,6 +6,7 @@ use wig_compile::Source;
 use wig_compile::compile;
 use wig_eval::Error as Eval;
 use wig_parse::Error as Parse;
+use wig_resolve::Error as Resolve;
 use wig_tree::Align;
 use wig_tree::Direction;
 use wig_tree::Element;
@@ -412,7 +413,7 @@ fn a_body_of_the_wrong_type_is_refused() {
 fn a_type_nothing_defines_is_refused() {
     assert!(matches!(
         refuse("main : Thing let main = 4"),
-        Error::Check(Check::UnknownType { .. })
+        Error::Resolve(Resolve::UnknownType { .. })
     ));
 }
 

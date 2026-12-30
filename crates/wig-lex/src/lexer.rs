@@ -223,6 +223,7 @@ impl Lexer {
             "false" => Token::False,
             "class" => Token::Class,
             "impl" => Token::Impl,
+            "type" => Token::Type,
             "for" => Token::For,
             "where" => Token::Where,
             "end" => Token::End,
