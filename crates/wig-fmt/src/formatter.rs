@@ -444,6 +444,8 @@ mod tests {
     use wig_compile::compile;
 
     const UI: &str = include_str!("../../../components/src/ui.wig");
+    const THEME: &str = include_str!("../../../components/src/theme.wig");
+    const ICON: &str = include_str!("../../../components/src/icon.wig");
     const MAIN: &str = include_str!("../../../components/src/main.wig");
     const CARD: &str = include_str!("../../../examples/card.wig");
     const PRELUDE: &str = include_str!("../../wig-prelude/src/prelude.wig");
@@ -461,7 +463,7 @@ mod tests {
 
     #[test]
     fn every_wig_file_in_the_repo_is_already_formatted() {
-        for source in [UI, MAIN, CARD, PRELUDE] {
+        for source in [UI, THEME, ICON, MAIN, CARD, PRELUDE] {
             assert_eq!(format(source), source);
         }
     }
@@ -476,8 +478,13 @@ mod tests {
     #[test]
     fn formatting_does_not_change_the_tree() {
         let library = |main: &str, ui: &str| {
-            compile(&[Source::root(main), Source::new("ui", "src/ui.wig", ui)])
-                .expect("it compiles")
+            compile(&[
+                Source::root(main),
+                Source::new("ui", "src/ui.wig", ui),
+                Source::new("theme", "src/theme.wig", THEME),
+                Source::new("icon", "src/icon.wig", ICON),
+            ])
+            .expect("it compiles")
         };
         let before = library(MAIN, UI);
         let after = library(&format(MAIN), &format(UI));

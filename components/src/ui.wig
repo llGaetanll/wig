@@ -1,34 +1,529 @@
 --[[
-    The component library. Only panel has a signature, because only panel
-    declares defaults; every other type is inferred.
+    The component library, in the style of shadcn. A signature is written
+    where a component has defaults; every other type is inferred.
 ]]--
 
-pub let theme =
-    { paper = #ececf0, accent = #c84b31, muted = #c9c9d2, ink = #26262b }
+let sans = "Inter"
 
-panel : { id : Str, width : Size = auto, gap : Num = 16, radius : Num = 16 } -> [Node] -> Node
-pub let panel { id, width, gap, radius } cs =
+--[[ Text ]]--
+
+pub let title { id, content } =
+    text {
+        id,
+        content,
+        font = sans,
+        size = 16,
+        weight = 600,
+        color = theme::current.ink
+    }
+
+pub let heading { id, content } =
+    text {
+        id,
+        content,
+        font = sans,
+        size = 24,
+        weight = 600,
+        color = theme::current.ink
+    }
+
+pub let label { id, content } =
+    text { id, content, font = sans, weight = 500, color = theme::current.ink }
+
+pub let body { id, content } =
+    text { id, content, font = sans, color = theme::current.ink }
+
+pub let hint { id, content } =
+    text { id, content, font = sans, color = theme::current.faint }
+
+pub let caption { id, content } =
+    text { id, content, font = sans, size = 12, color = theme::current.faint }
+
+--[[ The symbols sit low on their line, so the space under one lifts it. ]]--
+
+icon : { id : Str, glyph : Str, size : Num = 16, color : Color = theme::current.ink } -> Node
+pub let icon { id, glyph, size, color } =
+    col { id } [
+        text { id = "glyph", content = glyph, font = icon::font, size, color },
+        box { id = "lift", height = px (size / 8) } []
+    ]
+
+--[[ Surfaces ]]--
+
+pub let spacer { id } = box { id, grow = 1 } []
+
+pub let separator { id } =
+    box { id, height = px 1, background = theme::current.border } []
+
+card : { id : Str, width : Size = auto, gap : Num = 24 } -> [Node] -> Node
+pub let card { id, width, gap } cs =
     col {
         id,
         width,
         gap,
-        radius,
+        radius = 14,
         padding = { x = 24, y = 24 },
-        background = theme.paper
+        background = theme::current.card,
+        border = { color = theme::current.border }
     } cs
 
-pub let swatch { id, fill } =
-    box { id, width = px 96, height = px 64, radius = 12, background = fill } [
+pub let card_header { id, name, about } =
+    col { id, gap = 6 } [
+        title { id = "title", content = name },
+        hint { id = "about", content = about }
     ]
 
-pub let dot { id, fill } =
-    box { id, width = px 10, height = px 10, radius = 5, background = fill } []
+pub let menu { id, width } cs =
+    col {
+        id,
+        width,
+        radius = 8,
+        padding = { x = 4, y = 4 },
+        background = theme::current.card,
+        border = { color = theme::current.border }
+    } cs
 
-pub let divider { id } = box { id, height = px 1, background = theme.muted } []
+menu_item : { id : Str, glyph : Str, name : Str, keys : Str, active : Bool = false } -> Node
+pub let menu_item { id, glyph, name, keys, active } =
+    row {
+        id,
+        gap = 8,
+        align = center,
+        padding = { x = 8, y = 7 },
+        radius = 6,
+        background = if active then theme::current.muted else clear
+    } [
+        icon {
+            id = "icon",
+            glyph,
+            color = if active then theme::current.ink else theme::current.faint
+        },
+        body { id = "name", content = name },
+        spacer { id = "space" },
+        caption { id = "keys", content = keys }
+    ]
 
-pub let spacer { id } = box { id, grow = 1 } []
+pub let menu_rule { id } =
+    col { id, padding = { y = 4 } } [
+        separator { id = "rule" }
+    ]
 
-pub let title { id, content } =
-    text { id, content, size = 20, color = theme.ink }
+pub let tooltip { id, content } =
+    box {
+        id,
+        padding = { x = 12, y = 6 },
+        radius = 6,
+        background = theme::current.primary
+    } [
+        text {
+            id = "content",
+            content,
+            font = sans,
+            size = 12,
+            color = theme::current.on_primary
+        }
+    ]
 
-pub let label { id, content } = text { id, content, color = theme.ink }
+--[[ Buttons and badges ]]--
+
+let clear = #00000000
+
+--[[ What a button or a badge is drawn in, and how large a button is. ]]--
+
+pub type Look = { fill : Color, ink : Color, line : Color }
+
+pub type Scale = { height : Num, inset : Num }
+
+pub let primary =
+    {
+        fill = theme::current.primary,
+        ink = theme::current.on_primary,
+        line = theme::current.primary
+    }
+
+pub let secondary =
+    {
+        fill = theme::current.secondary,
+        ink = theme::current.on_secondary,
+        line = theme::current.secondary
+    }
+
+pub let danger =
+    {
+        fill = theme::current.danger,
+        ink = theme::current.on_danger,
+        line = theme::current.danger
+    }
+
+pub let outline =
+    {
+        fill = theme::current.field,
+        ink = theme::current.ink,
+        line = theme::current.line
+    }
+
+pub let ghost = { fill = clear, ink = theme::current.ink, line = clear }
+
+pub let small = { height = 32, inset = 11 }
+
+pub let medium = { height = 36, inset = 15 }
+
+pub let large = { height = 40, inset = 23 }
+
+button : { id : Str, name : Str, glyph : Str = "", grow : Num = 0, look : Look = primary, size : Scale = medium } -> Node
+pub let button { id, name, glyph, grow, look, size } =
+    row {
+        id,
+        grow,
+        height = px size.height,
+        gap = 8,
+        align = center,
+        justify = center,
+        radius = 8,
+        padding = { x = size.inset },
+        background = look.fill,
+        border = { color = look.line }
+    } (if glyph == "" then
+        [
+            button_name name look.ink
+        ]
+    else
+        [
+            icon { id = "icon", glyph, color = look.ink },
+            button_name name look.ink
+        ])
+
+let button_name content color =
+    text { id = "name", content, font = sans, weight = 500, color }
+
+icon_button : { id : Str, glyph : Str, look : Look = ghost, radius : Num = 8 } -> Node
+pub let icon_button { id, glyph, look, radius } =
+    box {
+        id,
+        width = px 36,
+        height = px 36,
+        align = center,
+        justify = center,
+        radius,
+        background = look.fill,
+        border = { color = look.line }
+    } [
+        icon { id = "icon", glyph, color = look.ink }
+    ]
+
+badge : { id : Str, name : Str, look : Look = primary } -> Node
+pub let badge { id, name, look } =
+    box {
+        id,
+        radius = 11,
+        padding = { x = 8, y = 2 },
+        background = look.fill,
+        border = { color = look.line }
+    } [
+        text {
+            id = "name",
+            content = name,
+            font = sans,
+            size = 12,
+            weight = 500,
+            color = look.ink
+        }
+    ]
+
+pub let key { id, name } =
+    box {
+        id,
+        height = px 20,
+        padding = { x = 6 },
+        radius = 4,
+        justify = center,
+        background = theme::current.muted
+    } [
+        text {
+            id = "name",
+            content = name,
+            font = sans,
+            size = 12,
+            weight = 500,
+            color = theme::current.faint
+        }
+    ]
+
+--[[ Fields ]]--
+
+pub let field { id, name } cs =
+    col { id, gap = 8 } [
+        label { id = "name", content = name },
+        col { id = "control" } cs
+    ]
+
+pub let input { id, content } =
+    entry { id } [
+        body { id = "content", content }
+    ]
+
+pub let input_empty { id, content } =
+    entry { id } [
+        hint { id = "content", content }
+    ]
+
+pub let input_focused { id, content } =
+    box {
+        id,
+        radius = 11,
+        border = { width = 3, color = theme::current.halo }
+    } [
+        row {
+            id = "field",
+            height = px 36,
+            align = center,
+            padding = { x = 11 },
+            radius = 8,
+            background = theme::current.field,
+            border = { color = theme::current.ring }
+        } [
+            body { id = "content", content }
+        ]
+    ]
+
+pub let input_icon { id, glyph, content } =
+    entry { id } [
+        icon { id = "icon", glyph, color = theme::current.faint },
+        hint { id = "content", content }
+    ]
+
+let entry { id } cs =
+    row {
+        id,
+        height = px 36,
+        gap = 8,
+        align = center,
+        padding = { x = 11 },
+        radius = 8,
+        background = theme::current.field,
+        border = { color = theme::current.line }
+    } cs
+
+pub let select { id, content } =
+    entry { id } [
+        body { id = "content", content },
+        spacer { id = "space" },
+        icon {
+            id = "icon",
+            glyph = icon::chevron,
+            color = theme::current.faint
+        }
+    ]
+
+pub let textarea { id, content } =
+    box {
+        id,
+        height = px 72,
+        padding = { x = 11, y = 8 },
+        radius = 8,
+        background = theme::current.field,
+        border = { color = theme::current.line }
+    } [
+        hint { id = "content", content }
+    ]
+
+pub let checkbox { id, on } =
+    if on then
+        box {
+            id,
+            width = px 16,
+            height = px 16,
+            radius = 4,
+            align = center,
+            justify = center,
+            background = theme::current.primary
+        } [
+            icon {
+                id = "mark",
+                glyph = icon::check,
+                size = 12,
+                color = theme::current.on_primary
+            }
+        ]
+    else
+        box {
+            id,
+            width = px 16,
+            height = px 16,
+            radius = 4,
+            background = theme::current.field,
+            border = { color = theme::current.line }
+        } []
+
+pub let radio { id, on } =
+    box {
+        id,
+        width = px 16,
+        height = px 16,
+        radius = 8,
+        align = center,
+        justify = center,
+        background = theme::current.field,
+        border = { color = theme::current.line }
+    } [
+        box {
+            id = "mark",
+            width = px 8,
+            height = px 8,
+            radius = 4,
+            background = if on then theme::current.primary else clear
+        } []
+    ]
+
+pub let switch { id, on } =
+    row {
+        id,
+        width = px 34,
+        height = px 20,
+        radius = 10,
+        padding = { x = 2, y = 2 },
+        justify = if on then finish else start,
+        background = if on then theme::current.primary else theme::current.line
+    } [
+        box {
+            id = "thumb",
+            width = px 16,
+            height = px 16,
+            radius = 8,
+            background = if on then theme::current.thumb else #ffffff
+        } []
+    ]
+
+--[[ Measures. An amount is between 0 and 1. ]]--
+
+pub let progress { id, amount } =
+    row { id, height = px 8, radius = 4, background = theme::current.muted } [
+        box {
+            id = "done",
+            grow = amount,
+            radius = 4,
+            background = theme::current.primary
+        } [],
+        box { id = "left", grow = 1 - amount } []
+    ]
+
+pub let slider { id, amount } =
+    row { id, align = center } [
+        box {
+            id = "done",
+            grow = amount,
+            height = px 6,
+            radius = 3,
+            background = theme::current.primary
+        } [],
+        box {
+            id = "thumb",
+            width = px 16,
+            height = px 16,
+            radius = 8,
+            background = #ffffff,
+            border = { color = theme::current.primary }
+        } [],
+        box {
+            id = "left",
+            grow = 1 - amount,
+            height = px 6,
+            radius = 3,
+            background = theme::current.muted
+        } []
+    ]
+
+skeleton : { id : Str, width : Size = auto, height : Num = 16, radius : Num = 6 } -> Node
+pub let skeleton { id, width, height, radius } =
+    box {
+        id,
+        width,
+        height = px height,
+        radius,
+        background = theme::current.muted
+    } []
+
+--[[ Everything else ]]--
+
+avatar : { id : Str, initials : Str, size : Num = 36 } -> Node
+pub let avatar { id, initials, size } =
+    box {
+        id,
+        width = px size,
+        height = px size,
+        radius = size / 2,
+        align = center,
+        justify = center,
+        background = theme::current.muted
+    } [
+        text {
+            id = "initials",
+            content = initials,
+            font = sans,
+            size = 13,
+            weight = 500,
+            color = theme::current.ink
+        }
+    ]
+
+pub let tabs { id } cs =
+    row {
+        id,
+        height = px 36,
+        radius = 10,
+        padding = { x = 3, y = 3 },
+        background = theme::current.muted
+    } cs
+
+pub let tab { id, name, on } =
+    box {
+        id,
+        width = px 0,
+        grow = 1,
+        align = center,
+        justify = center,
+        radius = 8,
+        background = if on then theme::current.active else clear,
+        border = { color = if on then theme::current.active_line else clear }
+    } [
+        text {
+            id = "name",
+            content = name,
+            font = sans,
+            weight = 500,
+            color = if on then theme::current.ink else theme::current.faint
+        }
+    ]
+
+alert : { id : Str, glyph : Str, name : Str, about : Str, ink : Color = theme::current.ink, faint : Color = theme::current.faint } -> Node
+pub let alert { id, glyph, name, about, ink, faint } =
+    row {
+        id,
+        gap = 12,
+        align = start,
+        radius = 10,
+        padding = { x = 16, y = 12 },
+        background = theme::current.card,
+        border = { color = theme::current.border }
+    } [
+        icon { id = "icon", glyph, color = ink },
+        col { id = "words", grow = 1, width = px 0, gap = 4 } [
+            text {
+                id = "name",
+                content = name,
+                font = sans,
+                weight = 500,
+                color = ink
+            },
+            text { id = "about", content = about, font = sans, color = faint }
+        ]
+    ]
+
+pub let cell { id } cs =
+    box { id, width = px 0, grow = 1, padding = { x = 8, y = 10 } } cs
+
+pub let table_row { id } cs =
+    col { id } [
+        row { id = "cells", align = center } cs,
+        separator { id = "rule" }
+    ]

@@ -1,0 +1,54 @@
+--[[
+    The colours every component is drawn in: shadcn's neutral palette. The
+    dark borders and fields are translucent, so they suit any surface.
+]]--
+
+pub let light =
+    {
+        page = #ffffff,
+        card = #ffffff,
+        ink = #0a0a0a,
+        muted = #f5f5f5,
+        faint = #737373,
+        primary = #171717,
+        on_primary = #fafafa,
+        secondary = #f5f5f5,
+        on_secondary = #171717,
+        danger = #e7000b,
+        on_danger = #ffffff,
+        danger_ink = #e7000b,
+        border = #e5e5e5,
+        field = #ffffff,
+        line = #e5e5e5,
+        active = #ffffff,
+        active_line = #e5e5e5,
+        ring = #a1a1a1,
+        halo = #d0d0d0,
+        thumb = #ffffff
+    }
+
+pub let dark =
+    {
+        page = #0a0a0a,
+        card = #171717,
+        ink = #fafafa,
+        muted = #262626,
+        faint = #a1a1a1,
+        primary = #e5e5e5,
+        on_primary = #171717,
+        secondary = #262626,
+        on_secondary = #fafafa,
+        danger = #c13f43,
+        on_danger = #ffffff,
+        danger_ink = #ff6467,
+        border = #ffffff1a,
+        field = #ffffff0b,
+        line = #ffffff26,
+        active = #373737,
+        active_line = #454545,
+        ring = #737373,
+        halo = #454545,
+        thumb = #171717
+    }
+
+pub let current = light

@@ -1,26 +1,412 @@
 --[[
-    A screen built from the component library.
+    Every component on one page, in cards that could be real.
 ]]--
 
 let main =
-    ui::panel { id = "card", width = px 320 } [
-        row { id = "header", align = center } [
-            ui::title { id = "title", content = "wig" },
-            ui::spacer { id = "space" },
-            ui::label { id = "state", content = "ready" }
+    row {
+        id = "gallery",
+        padding = { x = 24, y = 24 },
+        gap = 24,
+        background = theme::current.page
+    } [
+        col { id = "left", width = px 360, gap = 24 } [
+            buttons,
+            payment
         ],
-        row { id = "swatches", gap = 12 } [
-            ui::swatch { id = "first", fill = ui::theme.accent },
-            ui::swatch { id = "second", fill = ui::theme.muted }
+        col { id = "middle", width = px 360, gap = 24 } [
+            account,
+            team,
+            cookies,
+            loading
         ],
-        ui::divider { id = "rule" },
-        ui::label {
-            id = "about",
-            content = "Text wraps when it runs out of room, and both backends break it at the same words."
+        col { id = "right", width = px 360, gap = 24 } [
+            playing,
+            usage,
+            invoices,
+            alerts,
+            extras
+        ]
+    ]
+
+let buttons =
+    ui::card { id = "buttons" } [
+        ui::card_header {
+            id = "header",
+            name = "Buttons",
+            about = "Every look, and every size."
         },
-        row { id = "dots", gap = 8, justify = center } [
-            ui::dot { id = "one", fill = ui::theme.accent },
-            ui::dot { id = "two", fill = ui::theme.muted },
-            ui::dot { id = "three", fill = ui::theme.muted }
+        col { id = "looks", gap = 12 } [
+            row { id = "first", gap = 8 } [
+                ui::button { id = "primary", name = "Primary" },
+                ui::button {
+                    id = "secondary",
+                    name = "Secondary",
+                    look = ui::secondary
+                },
+                ui::button {
+                    id = "outline",
+                    name = "Outline",
+                    look = ui::outline
+                }
+            ],
+            row { id = "second", gap = 8 } [
+                ui::button {
+                    id = "danger",
+                    name = "Delete",
+                    look = ui::danger
+                },
+                ui::button { id = "ghost", name = "Ghost", look = ui::ghost },
+                ui::button {
+                    id = "icon",
+                    name = "Send",
+                    glyph = icon::mail,
+                    look = ui::outline
+                }
+            ],
+            row { id = "third", gap = 8, align = center } [
+                ui::button {
+                    id = "small",
+                    name = "Small",
+                    look = ui::outline,
+                    size = ui::small
+                },
+                ui::button {
+                    id = "medium",
+                    name = "Medium",
+                    look = ui::outline
+                },
+                ui::button {
+                    id = "large",
+                    name = "Large",
+                    look = ui::outline,
+                    size = ui::large
+                }
+            ]
+        ],
+        row { id = "badges", gap = 8 } [
+            ui::badge { id = "primary", name = "Badge" },
+            ui::badge {
+                id = "secondary",
+                name = "Secondary",
+                look = ui::secondary
+            },
+            ui::badge { id = "outline", name = "Outline", look = ui::outline },
+            ui::badge { id = "danger", name = "Failed", look = ui::danger }
+        ]
+    ]
+
+let payment =
+    ui::card { id = "payment" } [
+        ui::card_header {
+            id = "header",
+            name = "Payment method",
+            about = "All transactions are secure and encrypted."
+        },
+        ui::field { id = "name", name = "Name on card" } [
+            ui::input_focused { id = "input", content = "Ada Lovelace" }
+        ],
+        ui::field { id = "number", name = "Card number" } [
+            ui::input_empty { id = "input", content = "1234 5678 9012 3456" }
+        ],
+        row { id = "expiry", gap = 12 } [
+            col { id = "month", width = px 0, grow = 1 } [
+                ui::field { id = "field", name = "Month" } [
+                    ui::select { id = "input", content = "March" }
+                ]
+            ],
+            col { id = "year", width = px 0, grow = 1 } [
+                ui::field { id = "field", name = "Year" } [
+                    ui::select { id = "input", content = "2029" }
+                ]
+            ]
+        ],
+        ui::field { id = "notes", name = "Comments" } [
+            ui::textarea {
+                id = "input",
+                content = "Add any additional comments"
+            }
+        ],
+        row { id = "same", gap = 8, align = center } [
+            ui::checkbox { id = "box", on = true },
+            ui::label { id = "label", content = "Same as shipping address" }
+        ],
+        row { id = "actions", gap = 8 } [
+            ui::button { id = "submit", name = "Submit" },
+            ui::button { id = "cancel", name = "Cancel", look = ui::outline }
+        ]
+    ]
+
+let alerts =
+    col { id = "alerts", gap = 12 } [
+        ui::alert {
+            id = "good",
+            glyph = icon::success,
+            name = "Your changes have been saved",
+            about = "This is an alert with an icon, a title and a description."
+        },
+        ui::alert {
+            id = "bad",
+            glyph = icon::warning,
+            name = "Unable to process your payment",
+            about = "Check your billing details and try again.",
+            ink = theme::current.danger_ink,
+            faint = theme::current.danger_ink
+        }
+    ]
+
+let account =
+    ui::card { id = "account" } [
+        ui::tabs { id = "tabs" } [
+            ui::tab { id = "account", name = "Account", on = true },
+            ui::tab { id = "password", name = "Password", on = false },
+            ui::tab { id = "billing", name = "Billing", on = false }
+        ],
+        ui::card_header {
+            id = "header",
+            name = "Account",
+            about = "Make changes to your account here. Save when you are done."
+        },
+        ui::field { id = "search", name = "Workspace" } [
+            ui::input_icon {
+                id = "input",
+                glyph = icon::search,
+                content = "Search workspaces"
+            }
+        ],
+        col { id = "plan", gap = 12 } [
+            choice "Starter" true,
+            choice "Professional" false
+        ]
+    ]
+
+let choice name on =
+    row { id = name, gap = 8, align = center } [
+        ui::radio { id = "radio", on },
+        ui::label { id = "label", content = name }
+    ]
+
+let team =
+    ui::card { id = "team" } [
+        ui::card_header {
+            id = "header",
+            name = "Team members",
+            about = "Invite your team to collaborate."
+        },
+        member {
+            id = "sofia",
+            initials = "SD",
+            name = "Sofia Davis",
+            mail = "m@example.com",
+            role = "Owner"
+        },
+        member {
+            id = "jackson",
+            initials = "JL",
+            name = "Jackson Lee",
+            mail = "p@example.com",
+            role = "Member"
+        },
+        member {
+            id = "isabella",
+            initials = "IN",
+            name = "Isabella Nguyen",
+            mail = "i@example.com",
+            role = "Member"
+        }
+    ]
+
+let member { id, initials, name, mail, role } =
+    row { id, gap = 12, align = center } [
+        ui::avatar { id = "avatar", initials },
+        col { id = "words", gap = 2 } [
+            ui::label { id = "name", content = name },
+            ui::caption { id = "mail", content = mail }
+        ],
+        ui::spacer { id = "space" },
+        ui::button {
+            id = "role",
+            name = role,
+            look = ui::outline,
+            size = ui::small
+        }
+    ]
+
+let cookies =
+    ui::card { id = "cookies" } [
+        ui::card_header {
+            id = "header",
+            name = "Cookie settings",
+            about = "Manage your cookie settings here."
+        },
+        setting {
+            id = "needed",
+            name = "Strictly necessary",
+            about = "Essential in order to use the website.",
+            on = true
+        },
+        setting {
+            id = "functional",
+            name = "Functional",
+            about = "These allow personalised features.",
+            on = false
+        },
+        ui::button {
+            id = "save",
+            name = "Save preferences",
+            look = ui::outline
+        }
+    ]
+
+let setting { id, name, about, on } =
+    row { id, gap = 16, align = center } [
+        col { id = "words", width = px 0, grow = 1, gap = 4 } [
+            ui::label { id = "name", content = name },
+            ui::hint { id = "about", content = about }
+        ],
+        ui::switch { id = "switch", on }
+    ]
+
+let loading =
+    ui::card { id = "loading" } [
+        row { id = "row", gap = 16, align = center } [
+            ui::skeleton {
+                id = "face",
+                width = px 40,
+                height = 40,
+                radius = 20
+            },
+            col { id = "lines", grow = 1, gap = 8 } [
+                ui::skeleton { id = "first" },
+                row { id = "second" } [
+                    ui::skeleton { id = "line", width = px 180 }
+                ]
+            ]
+        ]
+    ]
+
+let playing =
+    ui::card { id = "playing", gap = 20 } [
+        row { id = "song", gap = 16, align = center } [
+            box {
+                id = "cover",
+                width = px 56,
+                height = px 56,
+                radius = 8,
+                background = theme::current.muted,
+                align = center,
+                justify = center
+            } [
+                ui::icon {
+                    id = "icon",
+                    glyph = icon::play,
+                    size = 24,
+                    color = theme::current.faint
+                }
+            ],
+            col { id = "words", gap = 4 } [
+                ui::title { id = "name", content = "Weightless" },
+                ui::hint { id = "artist", content = "Marconi Union" }
+            ]
+        ],
+        col { id = "time", gap = 8 } [
+            ui::slider { id = "slider", amount = 0.4 },
+            row { id = "times" } [
+                ui::caption { id = "now", content = "3:12" },
+                ui::spacer { id = "space" },
+                ui::caption { id = "end", content = "8:09" }
+            ]
+        ],
+        row { id = "controls", gap = 8, justify = center } [
+            ui::icon_button { id = "back", glyph = icon::back },
+            ui::icon_button {
+                id = "pause",
+                glyph = icon::pause,
+                look = ui::primary,
+                radius = 18
+            },
+            ui::icon_button { id = "forward", glyph = icon::forward }
+        ]
+    ]
+
+let usage =
+    ui::card { id = "usage", gap = 12 } [
+        row { id = "top", align = center } [
+            ui::hint { id = "name", content = "Storage used" },
+            ui::spacer { id = "space" },
+            ui::badge { id = "change", name = "+12.5%", look = ui::outline }
+        ],
+        ui::heading { id = "amount", content = "68.4 GB" },
+        ui::progress { id = "progress", amount = 0.68 },
+        ui::caption { id = "left", content = "31.6 GB left of 100 GB" }
+    ]
+
+let invoices =
+    ui::card { id = "invoices", gap = 12 } [
+        ui::title { id = "title", content = "Recent invoices" },
+        col { id = "table" } [
+            ui::table_row { id = "head" } [
+                ui::cell { id = "a" } [
+                    ui::hint { id = "t", content = "Invoice" }
+                ],
+                ui::cell { id = "b" } [
+                    ui::hint { id = "t", content = "Status" }
+                ],
+                ui::cell { id = "c" } [
+                    ui::hint { id = "t", content = "Amount" }
+                ]
+            ],
+            invoice "INV001" "Paid" "$250.00",
+            invoice "INV002" "Pending" "$150.00",
+            invoice "INV003" "Unpaid" "$350.00"
+        ]
+    ]
+
+let invoice number status amount =
+    ui::table_row { id = number } [
+        ui::cell { id = "a" } [
+            ui::label { id = "t", content = number }
+        ],
+        ui::cell { id = "b" } [
+            ui::body { id = "t", content = status }
+        ],
+        ui::cell { id = "c" } [
+            ui::body { id = "t", content = amount }
+        ]
+    ]
+
+let extras =
+    col { id = "extras", gap = 16 } [
+        ui::menu { id = "menu", width = auto } [
+            ui::menu_item {
+                id = "profile",
+                glyph = icon::person,
+                name = "Profile",
+                keys = "Ctrl P",
+                active = true
+            },
+            ui::menu_item {
+                id = "settings",
+                glyph = icon::settings,
+                name = "Settings",
+                keys = "Ctrl ,"
+            },
+            ui::menu_item {
+                id = "alerts",
+                glyph = icon::bell,
+                name = "Notifications",
+                keys = "Ctrl N"
+            },
+            ui::menu_rule { id = "rule" },
+            ui::menu_item {
+                id = "leave",
+                glyph = icon::leave,
+                name = "Log out",
+                keys = "Ctrl Q"
+            }
+        ],
+        row { id = "small", gap = 12, align = center } [
+            ui::tooltip { id = "tooltip", content = "Add to library" },
+            ui::key { id = "ctrl", name = "Ctrl" },
+            ui::key { id = "k", name = "K" }
         ]
     ]

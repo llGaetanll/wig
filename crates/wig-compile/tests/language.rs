@@ -15,6 +15,8 @@ use wig_tree::Size;
 use wig_tree::Text;
 
 const UI: &str = include_str!("../../../components/src/ui.wig");
+const THEME: &str = include_str!("../../../components/src/theme.wig");
+const ICON: &str = include_str!("../../../components/src/icon.wig");
 const MAIN: &str = include_str!("../../../components/src/main.wig");
 const CARD: &str = include_str!("../../../examples/card.wig");
 
@@ -512,14 +514,19 @@ fn a_definition_in_terms_of_itself_is_refused() {
 }
 
 #[test]
-fn the_component_library_builds_the_demo_screen() {
-    let sources = [Source::root(MAIN), Source::new("ui", "src/ui.wig", UI)];
+fn the_component_library_builds_its_gallery() {
+    let sources = [
+        Source::root(MAIN),
+        Source::new("ui", "src/ui.wig", UI),
+        Source::new("theme", "src/theme.wig", THEME),
+        Source::new("icon", "src/icon.wig", ICON),
+    ];
     let program = compile(&sources).expect("the library compiles");
     let tree = program.node("main").expect("the tree builds");
 
-    assert_eq!(tree.id, "card");
-    assert_eq!(tree.children.len(), 5);
-    assert_eq!(tree.children[0].children[0].id, "title");
+    assert_eq!(tree.id, "gallery");
+    assert_eq!(tree.children.len(), 3);
+    assert_eq!(tree.children[0].children[0].id, "buttons");
 }
 
 #[test]

@@ -1,0 +1,45 @@
+--[[
+    Icons are characters of the Nerd Fonts symbol font.
+]]--
+
+pub let font = "Symbols Nerd Font Mono"
+
+pub let check = ""
+
+pub let chevron = ""
+
+pub let right = ""
+
+pub let close = ""
+
+pub let search = ""
+
+pub let person = ""
+
+pub let mail = ""
+
+pub let plus = ""
+
+pub let settings = ""
+
+pub let success = ""
+
+pub let warning = ""
+
+pub let info = ""
+
+pub let bell = ""
+
+pub let lock = ""
+
+pub let more = ""
+
+pub let back = "󰒮"
+
+pub let play = "󰐊"
+
+pub let pause = "󰏤"
+
+pub let forward = "󰒭"
+
+pub let leave = "󰍃"
